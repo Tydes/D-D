@@ -13,6 +13,10 @@ PlanarAlly mods used by this campaign. They are built and loaded automatically i
 2014 classes, races, backgrounds, items and spells, and class spellcasting gained the 2024 `preparedSpells` and
 `slots` tables (`src/types/class.ts`, `src/character/spellcasting.ts`).
 
+**Local changes to `dnd-5e-char-sheet`:** a beginner-friendly simple view (`src/ui/SimpleSheet.vue`) is now the
+default; the original pages sit behind its "Advanced view" button (`src/ui/CharacterSheet.vue`). `src/main.ts` loads
+the Fredoka and Nunito fonts for it.
+
 The mod code is MIT licensed (see the upstream repository). The SRD content is used under CC-BY-4.0;
 attribution is in each package's `LICENSE.md`.
 
