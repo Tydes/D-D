@@ -15,6 +15,7 @@ import {
     setOpenedChoice,
     setOpenedClassLevel,
     setOpenedRace,
+    setOpenedSkillProficiency,
     setOpenedSpells,
     setOpenedSubrace,
     updateOpenedItem,
@@ -269,13 +270,17 @@ function recommended(): void {
 
 // 5 · SKILLS, LANGUAGES, TOOLS, OPTIONS
 
-// Skills the character already has from somewhere else: picking them again would waste the choice
+function sameSource(a: { kind: string; id: string }, b: { kind: string; id: string }): boolean {
+    return a.kind === b.kind && a.id === b.id;
+}
+
+// Skills granted by another source (e.g. the background): picking them again would waste the choice.
+// Goes by the grant sources, not the proficiency, so a skill this choice picked and then dropped stays pickable.
 function alreadyTrained(choice: SheetChoice): Set<string> {
     if (choice.kind !== "skill") return new Set();
-    const picked = new Set(choice.picked.map((p) => p.id));
     return new Set(
         (props.stats?.skills ?? [])
-            .filter((skill) => skill.proficiency >= 1 && !picked.has(skill.id))
+            .filter((skill) => skill.sources.some((source) => !sameSource(source, choice.source)))
             .map((skill) => skill.id),
     );
 }
@@ -294,8 +299,20 @@ const otherChoices = computed(() =>
 
 function toggleChoice(choice: SheetChoice, id: string): void {
     const picked = choice.picked.map((p) => p.id);
-    if (picked.includes(id)) setOpenedChoice(choice, picked.filter((p) => p !== id));
-    else if (picked.length < choice.count) setOpenedChoice(choice, [...picked, id]);
+    if (picked.includes(id)) {
+        setOpenedChoice(choice, picked.filter((p) => p !== id));
+        // Picking raised the skill to trained; dropping it should undo that unless something else grants it
+        const skill = props.stats?.skills.find((entry) => entry.id === id);
+        if (skill !== undefined) {
+            if (choice.kind === "skill" && !skill.sources.some((source) => !sameSource(source, choice.source))) {
+                setOpenedSkillProficiency(skill.id, 0);
+            } else if (choice.kind === "expertise" && !skill.expertiseSources.some((source) => !sameSource(source, choice.source))) {
+                setOpenedSkillProficiency(skill.id, Math.min(skill.proficiency, 1));
+            }
+        }
+    } else if (picked.length < choice.count) {
+        setOpenedChoice(choice, [...picked, id]);
+    }
 }
 
 // 6 · SPELLS
