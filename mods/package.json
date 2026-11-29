@@ -1,0 +1,24 @@
+{
+    "name": "@planarally/mod-examples",
+    "version": "1.0.0",
+    "description": "",
+    "main": "index.js",
+    "scripts": {
+        "zip": "node scripts/zip-mod.js",
+        "dev": "pnpm --parallel -r dev",
+        "watch": "pnpm --parallel exec vite build --watch"
+    },
+    "keywords": [],
+    "author": "Darragh <info@darragh.dev>",
+    "license": "MIT",
+    "type": "module",
+    "devDependencies": {
+        "@tsconfig/node24": "^24.0.5",
+        "@types/node": "^24.0.5",
+        "archiver": "^8.0.0",
+        "oxfmt": "^0.72.0",
+        "oxlint": "^1.87.0",
+        "oxlint-tsgolint": "^7.0.2003",
+        "typescript": "^6.0.3"
+    }
+}

@@ -19,4 +19,7 @@ echo "==> Installing server dependencies"
 cd "$REPO_ROOT/server"
 uv sync --frozen
 
+echo "==> Building mods (5e SRD + character sheet)"
+bash "$REPO_ROOT/.devcontainer/build-mods.sh"
+
 echo "==> Setup complete"
