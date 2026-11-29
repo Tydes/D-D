@@ -11,37 +11,51 @@ import { raceCollection } from "./data/races.ts";
 import { skills } from "./data/skills.ts";
 import { spells } from "./data/spells/index.ts";
 
+// This campaign plays the 2024 rules: the SRD 5.2 mod registers the classes, backgrounds, races (species), items
+// and spells. Set to true to bring back the SRD 5.1 (2014) versions. The shared rules below (abilities, skills,
+// languages, conditions and weapon properties) are always registered, because both rule sets use them.
+const INCLUDE_SRD_51_CHARACTER_OPTIONS = false;
+
 export function addCompendiumEntries(api: GameApi) {
     api.compendium.register(wrapInKind(abilities, "ability"), {
         name: "Abilities",
     });
 
-    api.compendium.register(wrapInKind(backgrounds, "background"), {
-        name: "Backgrounds",
-    });
+    if (INCLUDE_SRD_51_CHARACTER_OPTIONS) {
+        api.compendium.register(wrapInKind(backgrounds, "background"), {
+            name: "Backgrounds",
+        });
 
-    api.compendium.register(classCollection(), {
-        name: "Classes",
-    });
+        api.compendium.register(classCollection(), {
+            name: "Classes",
+        });
+    }
 
     api.compendium.register(conditions, {
         name: "Conditions",
     });
 
-    api.compendium.register([...items, ...weaponProperties], itemCollection);
+    api.compendium.register(
+        INCLUDE_SRD_51_CHARACTER_OPTIONS ? [...items, ...weaponProperties] : weaponProperties,
+        itemCollection,
+    );
 
     api.compendium.register(wrapInKind(languages, "language"), {
         name: "Languages",
         views: [{ at: [], name: "Type", by: "type" }],
     });
 
-    api.compendium.register(raceCollection(), {
-        name: "Races",
-    });
+    if (INCLUDE_SRD_51_CHARACTER_OPTIONS) {
+        api.compendium.register(raceCollection(), {
+            name: "Races",
+        });
+    }
 
     api.compendium.register(wrapInKind(skills, "skill"), {
         name: "Skills",
     });
+
+    if (!INCLUDE_SRD_51_CHARACTER_OPTIONS) return;
 
     api.compendium.register(spells, {
         name: "Spells",

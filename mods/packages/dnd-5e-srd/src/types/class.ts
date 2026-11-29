@@ -27,6 +27,12 @@ export interface ClassSpellcasting {
     spellsKnown?: number[];
     // Prepared and spellbook casters prepare their ability modifier + class level × this many spells, at least 1
     preparedLevelFactor?: number;
+    // A fixed number of prepared spells per class level (2024 rules), indexed by class level - 1.
+    // Takes precedence over preparedLevelFactor.
+    preparedSpells?: number[];
+    // The class's own spell slot table (2024 rules), indexed by class level - 1, each row the slots of spell
+    // levels 1 to 9. Used when this is the only spellcasting class, e.g. for half casters that get slots at level 1.
+    slots?: number[][];
 }
 
 // A pool of uses, e.g. sorcery points

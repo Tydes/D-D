@@ -43,10 +43,17 @@ function ownCasterLevel({ level, spellcasting }: CasterClass): number {
     return 0;
 }
 
+// The slots from the class's own table, when it has one
+function ownSlots(caster: CasterClass): number[] | undefined {
+    const row = caster.spellcasting.slots?.[Math.min(caster.level, 20) - 1];
+    if (row === undefined || caster.level < 1) return undefined;
+    return Array.from({ length: 9 }, (_, index) => row[index] ?? 0);
+}
+
 // Pact magic stays separate, so warlock levels add nothing here
 export function spellSlots(classes: readonly CasterClass[]): number[] {
     const casters = classes.filter((caster) => caster.spellcasting.progression !== "pact");
-    if (casters.length === 1) return slotsAt(ownCasterLevel(casters[0]!));
+    if (casters.length === 1) return ownSlots(casters[0]!) ?? slotsAt(ownCasterLevel(casters[0]!));
     let casterLevel = 0;
     for (const { level, spellcasting } of casters) {
         casterLevel += spellcasting.progression === "full" ? level : Math.floor(level / 2);
@@ -63,7 +70,7 @@ export function pactSlots(level: number): PactSlots | undefined {
 // The highest spell level the class can learn or prepare, from its own table. 0 before it can cast spells.
 export function maxSpellLevel(caster: CasterClass): number {
     if (caster.spellcasting.progression === "pact") return pactSlots(caster.level)?.level ?? 0;
-    const slots = slotsAt(ownCasterLevel(caster));
+    const slots = ownSlots(caster) ?? slotsAt(ownCasterLevel(caster));
     return slots.filter((count) => count > 0).length;
 }
 
@@ -78,7 +85,10 @@ export function spellLimits(caster: CasterClass, abilityModifier: number | undef
     const { level, spellcasting } = caster;
     const factor = spellcasting.preparedLevelFactor;
     let prepared: number | undefined;
-    if (factor !== undefined && abilityModifier !== undefined) {
+    const table = spellcasting.preparedSpells;
+    if (table !== undefined) {
+        prepared = table[Math.min(level, 20) - 1] ?? 0;
+    } else if (factor !== undefined && abilityModifier !== undefined) {
         prepared = maxSpellLevel(caster) === 0 ? 0 : Math.max(1, abilityModifier + Math.floor(level * factor));
     }
     return {

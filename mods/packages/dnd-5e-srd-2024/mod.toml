@@ -1,0 +1,23 @@
+[mod]
+apiSchema = "0.1.0"
+tag = "srd-5-2"
+name = "SRD 5.2 (2024 rules)"
+version = "0.1.0"
+author = "D&D campaign"
+shortDescription = "2024 rules content for the 5e character sheet"
+
+description = """
+Adds the 2024 rules content from the System Reference Document 5.2 to the compendium, in the `dnd-5e` format the
+SRD 5.1 mod's character rules and the 5e character sheet use: classes and subclasses, species and lineages,
+backgrounds (with their ability score increases and origin feats), feats, spells and equipment.
+
+Requires the SRD 5.1 mod, which provides the character rules, abilities, skills, languages and conditions.
+
+## Legal
+
+This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC,
+available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0
+International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+The data was converted from the 5e-bits/5e-database project (MIT licensed).
+"""
