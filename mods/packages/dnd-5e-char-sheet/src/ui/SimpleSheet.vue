@@ -9,7 +9,7 @@ import { roll, rollD20 } from "./rolls";
 import { initiative, passivePerception, signed, spellLevelName, type Character } from "./sheet";
 
 const props = defineProps<{ modelValue: Character; stats: SheetStats | undefined }>();
-const emit = defineEmits<(e: "advanced") => void>();
+const emit = defineEmits<(e: "advanced" | "create") => void>();
 
 const character = props.modelValue;
 
@@ -226,15 +226,18 @@ const features = computed(() =>
                     <input id="simple-name" v-model="character.name" class="name" placeholder="Name your character" />
                     <div class="subtitle">{{ subtitle }}</div>
                 </div>
+                <button type="button" class="btn" title="Change species, class, background, abilities, skills or spells" @click="emit('create')">
+                    Edit choices
+                </button>
                 <button type="button" class="btn" title="Health, spell slots and abilities back to full" @click="longRest">
                     Long rest
                 </button>
                 <button type="button" class="btn" @click="emit('advanced')">Advanced view</button>
             </header>
 
-            <button v-if="pendingCount > 0" type="button" class="pending" @click="emit('advanced')">
+            <button v-if="pendingCount > 0" type="button" class="pending" @click="emit('create')">
                 {{ pendingCount }} {{ pendingCount === 1 ? "choice" : "choices" }} still to make (skills, languages,
-                spells…) — open Advanced view to pick them
+                spells…) — tap here to finish your character
             </button>
 
             <section class="tiles" aria-label="Main stats">

@@ -909,7 +909,7 @@
             "item": "chain-shirt"
            },
            {
-            "item": "shield"
+            "item": "shield-item"
            },
            {
             "item": "mace"
@@ -1453,7 +1453,7 @@
             "item": "leather-armor"
            },
            {
-            "item": "shield"
+            "item": "shield-item"
            },
            {
             "item": "sickle"
@@ -2762,7 +2762,7 @@
             "item": "chain-mail"
            },
            {
-            "item": "shield"
+            "item": "shield-item"
            },
            {
             "item": "longsword"
@@ -22562,7 +22562,7 @@
      }
     },
     {
-     "id": "shield",
+     "id": "shield-item",
      "name": "Shield",
      "body": "",
      "path": [

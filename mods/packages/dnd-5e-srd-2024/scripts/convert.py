@@ -46,6 +46,14 @@ GEAR_GROUPS = {
 }
 SKILLS = [s["index"] for s in load("Skills")]
 
+# Compendium refs are `<mod>/<id>`, so a spell and an item with the same id would overwrite each other
+# (e.g. the Shield spell and the shield). Such items get a suffix, everywhere they are referenced.
+SPELL_IDS = {s["index"] for s in load("Spells")}
+
+
+def item_id(index):
+    return f"{index}-item" if index in SPELL_IDS else index
+
 equipment = load("Equipment")
 items_by_index = {e["index"]: e for e in equipment}
 categories = {c["index"]: c for c in load("Equipment-Categories")}
@@ -96,7 +104,7 @@ def weapon(e, cats):
     if distance and "long" in distance:
         data["distance"] = {"normal": distance["normal"], "long": distance["long"]}
     if e.get("ammunition"):
-        data["ammunition"] = e["ammunition"]["index"]
+        data["ammunition"] = item_id(e["ammunition"]["index"])
     return data
 
 
@@ -132,7 +140,7 @@ def convert_item(e):
     elif "equipment-packs" in cats:
         data = {
             "type": "pack",
-            "contents": [{"item": c["item"]["index"], "quantity": c["quantity"]} for c in e.get("contents", [])],
+            "contents": [{"item": item_id(c["item"]["index"]), "quantity": c["quantity"]} for c in e.get("contents", [])],
         }
         path = ["Equipment Packs"]
     else:
@@ -154,7 +162,7 @@ def convert_item(e):
     if e.get("description"):
         lines.append(text(e["description"]))
     group = {"category": data.get("category", data["type"]).title()} if data["type"] in ("weapon", "armor") else None
-    return entry(e["index"], e["name"], "item", data, "\n\n".join(lines), path=path, group=group)
+    return entry(item_id(e["index"]), e["name"], "item", data, "\n\n".join(lines), path=path, group=group)
 
 
 # STARTING EQUIPMENT
@@ -165,7 +173,7 @@ def choice_ids(option_set):
     kind = option_set.get("option_set_type")
     if kind == "equipment_category":
         ids = [i["index"] for i in categories[option_set["equipment_category"]["index"]]["equipment"]]
-        return [i for i in ids if i in items_by_index]
+        return [item_id(i) for i in ids if i in items_by_index]
     ids = []
     for option in option_set.get("options", []):
         if option["option_type"] == "choice":
@@ -173,7 +181,7 @@ def choice_ids(option_set):
         elif option["option_type"] in ("reference", "counted_reference"):
             ref = option.get("item") or option.get("of")
             if ref["index"] in items_by_index:
-                ids.append(ref["index"])
+                ids.append(item_id(ref["index"]))
     return ids
 
 
@@ -185,11 +193,11 @@ def grant(option):
         ref = option["of"]
         count = option.get("count", 1)
         if "/equipment-categories/" in ref["url"]:
-            ids = [i["index"] for i in categories[ref["index"]]["equipment"] if i["index"] in items_by_index]
+            ids = [item_id(i["index"]) for i in categories[ref["index"]]["equipment"] if i["index"] in items_by_index]
             return [{"from": ids, "quantity": count} if count != 1 else {"from": ids}]
         if ref["index"] not in items_by_index:
             return [{"custom": ref["name"], "quantity": count}]
-        result = {"item": ref["index"]}
+        result = {"item": item_id(ref["index"])}
         if count != 1:
             result["quantity"] = count
         return [result]
@@ -226,9 +234,9 @@ def proficiency_grants(profs):
         elif strip_prefix(index, "skill-"):
             continue
         elif index in items_by_index:
-            (weapons if "weapons" in {c["index"] for c in items_by_index[index]["equipment_categories"]} else tools).append(index)
+            (weapons if "weapons" in {c["index"] for c in items_by_index[index]["equipment_categories"]} else tools).append(item_id(index))
         elif strip_prefix(index, "tool-") and strip_prefix(index, "tool-") in items_by_index:
-            tools.append(strip_prefix(index, "tool-"))
+            tools.append(item_id(strip_prefix(index, "tool-")))
         else:
             # Outside the compendium, e.g. "Martial weapons that have the Light property": kept as its name
             weapons.append(p["name"])
@@ -461,7 +469,7 @@ def convert_background(b):
     abilities = [ABILITIES[a["index"]] for a in b.get("ability_scores", [])]
     skills = [strip_prefix(p["index"], "skill-") for p in b.get("proficiencies", []) if p["index"].startswith("skill-")]
     tools = [
-        strip_prefix(p["index"], "tool-")
+        item_id(strip_prefix(p["index"], "tool-"))
         for p in b.get("proficiencies", [])
         if p["index"].startswith("tool-") and strip_prefix(p["index"], "tool-") in items_by_index
     ]
