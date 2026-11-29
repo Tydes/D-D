@@ -1,0 +1,34 @@
+{
+  // GitHub Codespaces / Dev Container setup for running PlanarAlly in the browser.
+  // Create a codespace from the "Code" button on GitHub and everything below runs automatically.
+  "name": "PlanarAlly (D&D)",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "24"
+    }
+  },
+  "hostRequirements": {
+    "cpus": 2
+  },
+  // Runs once, when the codespace is first created: installs dependencies and builds the client.
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  // Runs every time the codespace starts (including after it wakes from sleep): starts the server.
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": {
+      "label": "PlanarAlly",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff",
+        "Vue.volar"
+      ]
+    }
+  }
+}
