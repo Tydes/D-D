@@ -9,7 +9,7 @@ import { roll, rollD20 } from "./rolls";
 import { initiative, passivePerception, signed, spellLevelName, type Character } from "./sheet";
 
 const props = defineProps<{ modelValue: Character; stats: SheetStats | undefined }>();
-const emit = defineEmits<(e: "advanced" | "create") => void>();
+const emit = defineEmits<(e: "advanced" | "create" | "levelup") => void>();
 
 const character = props.modelValue;
 
@@ -75,6 +75,13 @@ const pendingCount = computed(() => {
     let count = stats.choices.filter(isPending).length;
     if (stats.race.subracePending) count += 1;
     count += stats.classes.filter((c) => c.subclassPending).length;
+    // Spell lists with room left, e.g. after a level up
+    for (const caster of stats.spellcasting) {
+        for (const list of ["cantrips", "known", "prepared"] as const) {
+            const limit = caster.limits[list];
+            if (limit !== undefined && caster.spells[list].length < limit) count += 1;
+        }
+    }
     return count;
 });
 
@@ -226,6 +233,15 @@ const features = computed(() =>
                     <input id="simple-name" v-model="character.name" class="name" placeholder="Name your character" />
                     <div class="subtitle">{{ subtitle }}</div>
                 </div>
+                <button
+                    v-if="stats.classes.length > 0 && stats.level < 20"
+                    type="button"
+                    class="btn yellow"
+                    title="Go up a level, with a guide through what changes"
+                    @click="emit('levelup')"
+                >
+                    Level up
+                </button>
                 <button type="button" class="btn" title="Change species, class, background, abilities, skills or spells" @click="emit('create')">
                     Edit choices
                 </button>
@@ -533,6 +549,10 @@ h2 {
     padding: 8px 14px;
     min-height: 40px;
     cursor: pointer;
+}
+
+.btn.yellow {
+    background: #ffe8a3;
 }
 
 .btn.small {
