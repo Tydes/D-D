@@ -8,6 +8,7 @@ import { useOpenedSheetCharacter, useOpenedStats } from "./data";
 import EquipmentPage from "./EquipmentPage.vue";
 import LorePage from "./LorePage.vue";
 import CreateGuide from "./CreateGuide.vue";
+import LevelUp, { type LevelSession } from "./LevelUp.vue";
 import SimpleSheet from "./SimpleSheet.vue";
 import SpellsPage from "./SpellsPage.vue";
 
@@ -33,7 +34,19 @@ function storedView(): "simple" | "advanced" {
         return "simple";
     }
 }
-const view = ref<"simple" | "advanced" | "create">(storedView());
+type View = "simple" | "advanced" | "create" | "levelup";
+const view = ref<View>(storedView());
+// A level up in progress, kept here so it survives a trip to the guide to pick new spells
+const levelSession = ref<LevelSession | null>(null);
+// Where the guide goes when it's done, and which step it opens at
+const guideReturn = ref<View>("simple");
+const guideStep = ref<number | undefined>(undefined);
+
+function openGuide(step?: number, returnTo: View = "simple"): void {
+    guideStep.value = step;
+    guideReturn.value = returnTo;
+    view.value = "create";
+}
 
 // A brand-new character (no species, class or background yet) starts in the creation guide
 const stopFreshCheck = watch(
@@ -47,9 +60,9 @@ const stopFreshCheck = watch(
     },
     { immediate: true },
 );
-function setView(next: "simple" | "advanced" | "create"): void {
+function setView(next: View): void {
     view.value = next;
-    if (next === "create") return;
+    if (next === "create" || next === "levelup") return;
     try {
         localStorage.setItem(VIEW_KEY, next);
     } catch {
@@ -95,8 +108,12 @@ function onDragStart(event: PointerEvent): void {
 <template>
     <div class="float" :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" @click.stop="$emit('focus')">
         <div v-if="view !== 'advanced'" class="frame-bar" @pointerdown="onDragStart">
-            <button v-if="view === 'create'" type="button" class="back" @click="setView('simple')">← Back to sheet</button>
-            <span class="frame-title">{{ view === "create" ? "Create your character" : "Character sheet" }}</span>
+            <button v-if="view === 'create'" type="button" class="back" @click="setView(guideReturn)">
+                {{ guideReturn === "levelup" ? "← Back to level up" : "← Back to sheet" }}
+            </button>
+            <span class="frame-title">
+                {{ view === "create" ? (guideReturn === "levelup" ? "New picks" : "Create your character") : view === "levelup" ? "Level up" : "Character sheet" }}
+            </span>
             <button type="button" class="close" aria-label="Close" @click="close">×</button>
         </div>
         <div v-else class="frame-bar" @pointerdown="onDragStart">
@@ -144,8 +161,19 @@ function onDragStart(event: PointerEvent): void {
                 v-if="view === 'create'"
                 :model-value="character"
                 :stats="stats"
+                :start-step="guideStep"
+                class="sheet-page"
+                @done="setView(guideReturn)"
+            />
+            <LevelUp
+                v-else-if="view === 'levelup'"
+                v-model:session="levelSession"
+                :model-value="character"
+                :stats="stats"
                 class="sheet-page"
                 @done="setView('simple')"
+                @cancel="setView('simple')"
+                @guide="openGuide($event, 'levelup')"
             />
             <SimpleSheet
                 v-else-if="view === 'simple'"
@@ -153,7 +181,8 @@ function onDragStart(event: PointerEvent): void {
                 :stats="stats"
                 class="sheet-page"
                 @advanced="setView('advanced')"
-                @create="setView('create')"
+                @create="openGuide()"
+                @levelup="setView('levelup')"
             />
             <CharacterPage v-else-if="page === 'character'" :model-value="character" :stats="stats" class="sheet-page" />
             <EquipmentPage v-else-if="page === 'equipment'" :stats="stats" class="sheet-page" />
