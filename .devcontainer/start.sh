@@ -5,10 +5,11 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PATH="$HOME/.local/bin:$PATH"
 
-# Build the mods if they haven't been built yet (e.g. after pulling them into an existing codespace)
+# Build the mods if they haven't been built yet, or if their source changed since the last build
+# (e.g. after a git pull in an existing codespace)
 for pkg in "$REPO_ROOT"/mods/packages/*/; do
-  if [ -f "$pkg/mod.toml" ] && [ ! -f "$pkg/dist/index.js" ]; then
-    echo "==> Mods not built yet, building them now"
+  if [ -f "$pkg/mod.toml" ] && { [ ! -f "$pkg/dist/index.js" ] || [ -n "$(find "$pkg/src" -newer "$pkg/dist/index.js" -print -quit)" ]; }; then
+    echo "==> Mods changed, building them now"
     bash "$REPO_ROOT/.devcontainer/build-mods.sh"
     break
   fi
