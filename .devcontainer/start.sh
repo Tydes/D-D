@@ -5,6 +5,15 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PATH="$HOME/.local/bin:$PATH"
 
+# Build the mods if they haven't been built yet (e.g. after pulling them into an existing codespace)
+for pkg in "$REPO_ROOT"/mods/packages/*/; do
+  if [ -f "$pkg/mod.toml" ] && [ ! -f "$pkg/dist/index.js" ]; then
+    echo "==> Mods not built yet, building them now"
+    bash "$REPO_ROOT/.devcontainer/build-mods.sh"
+    break
+  fi
+done
+
 cd "$REPO_ROOT/server"
 
 # Write the server config so the browser's live connection is accepted.
@@ -24,7 +33,7 @@ if [ ! -f "$CONFIG_FILE" ] || [ "$OLD_GENERATED" = true ] || head -n 1 "$CONFIG_
   if [ -n "${CODESPACE_NAME:-}" ] && [ -n "${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-}" ]; then
     ORIGINS="$ORIGINS, \"https://${CODESPACE_NAME}-8000.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}\""
   fi
-  printf '%s\n[webserver]\ncors_allowed_origins = [%s]\n' "$MARKER" "$ORIGINS" > "$CONFIG_FILE"
+  printf '%s\n[webserver]\ncors_allowed_origins = [%s]\n\n[mods]\ndev_directories = ["../mods/packages"]\n' "$MARKER" "$ORIGINS" > "$CONFIG_FILE"
 fi
 
 if pgrep -f "planarally.py" >/dev/null 2>&1; then

@@ -1,0 +1,15 @@
+[mod]
+apiSchema = "0.1.0"
+tag = "dnd-5e-char-sheet"
+name = "5e Character Sheet"
+version = "0.1.0"
+author = "PlanarAlly"
+shortDescription = "Automated D&D 5e character sheet (needs the SRD mod)"
+
+description = """
+Adds a 5e character sheet to shapes you have edit access to (right-click the token).
+
+Requires the SRD 5.1 mod to be enabled as well.
+
+This mod is compatible with fifth edition. See LICENSE.md for the SRD 5.1 attribution.
+"""
