@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 
 import { openedCharacterSheet } from "../context";
 
@@ -7,6 +7,7 @@ import CharacterPage from "./CharacterPage.vue";
 import { useOpenedSheetCharacter, useOpenedStats } from "./data";
 import EquipmentPage from "./EquipmentPage.vue";
 import LorePage from "./LorePage.vue";
+import CreateGuide from "./CreateGuide.vue";
 import SimpleSheet from "./SimpleSheet.vue";
 import SpellsPage from "./SpellsPage.vue";
 
@@ -32,9 +33,23 @@ function storedView(): "simple" | "advanced" {
         return "simple";
     }
 }
-const view = ref<"simple" | "advanced">(storedView());
-function setView(next: "simple" | "advanced"): void {
+const view = ref<"simple" | "advanced" | "create">(storedView());
+
+// A brand-new character (no species, class or background yet) starts in the creation guide
+const stopFreshCheck = watch(
+    () => stats.value,
+    (value) => {
+        if (value === undefined) return;
+        if (value.classes.length === 0 && value.race.id === undefined && value.background.id === undefined) {
+            view.value = "create";
+        }
+        queueMicrotask(() => stopFreshCheck());
+    },
+    { immediate: true },
+);
+function setView(next: "simple" | "advanced" | "create"): void {
     view.value = next;
+    if (next === "create") return;
     try {
         localStorage.setItem(VIEW_KEY, next);
     } catch {
@@ -79,8 +94,9 @@ function onDragStart(event: PointerEvent): void {
 
 <template>
     <div class="float" :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" @click.stop="$emit('focus')">
-        <div v-if="view === 'simple'" class="frame-bar" @pointerdown="onDragStart">
-            <span class="frame-title">Character sheet</span>
+        <div v-if="view !== 'advanced'" class="frame-bar" @pointerdown="onDragStart">
+            <button v-if="view === 'create'" type="button" class="back" @click="setView('simple')">← Back to sheet</button>
+            <span class="frame-title">{{ view === "create" ? "Create your character" : "Character sheet" }}</span>
             <button type="button" class="close" aria-label="Close" @click="close">×</button>
         </div>
         <div v-else class="frame-bar" @pointerdown="onDragStart">
@@ -124,12 +140,20 @@ function onDragStart(event: PointerEvent): void {
             <button type="button" class="close" aria-label="Close" @click="close">×</button>
         </div>
         <div class="sheet-body">
+            <CreateGuide
+                v-if="view === 'create'"
+                :model-value="character"
+                :stats="stats"
+                class="sheet-page"
+                @done="setView('simple')"
+            />
             <SimpleSheet
-                v-if="view === 'simple'"
+                v-else-if="view === 'simple'"
                 :model-value="character"
                 :stats="stats"
                 class="sheet-page"
                 @advanced="setView('advanced')"
+                @create="setView('create')"
             />
             <CharacterPage v-else-if="page === 'character'" :model-value="character" :stats="stats" class="sheet-page" />
             <EquipmentPage v-else-if="page === 'equipment'" :stats="stats" class="sheet-page" />
