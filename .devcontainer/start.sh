@@ -33,9 +33,10 @@ if [ ! -f "$CONFIG_FILE" ] || [ "$OLD_GENERATED" = true ] || head -n 1 "$CONFIG_
   if [ -n "${CODESPACE_NAME:-}" ] && [ -n "${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-}" ]; then
     ORIGINS="$ORIGINS, \"https://${CODESPACE_NAME}-8000.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}\""
   fi
-  # host "::" listens on IPv6 and IPv4 together: Codespaces' port forwarding can connect over IPv6 ([::1]),
-  # and a server listening on IPv4 only then shows up as "page can't be found".
-  printf '%s\n[webserver]\ncors_allowed_origins = [%s]\n\n[webserver.connection]\nhost = "::"\nport = 8000\n\n[mods]\ndev_directories = ["../mods/packages"]\n' "$MARKER" "$ORIGINS" > "$CONFIG_FILE"
+  # An empty host listens on every interface, IPv4 and IPv6 alike: asyncio opens one socket per address family.
+  # ("::" alone turned out to be IPv6 only, because asyncio sets IPV6_V6ONLY.) Codespaces' port forwarding can
+  # connect over either [::1] or 127.0.0.1, and a family the server misses shows up as "page can't be found".
+  printf '%s\n[webserver]\ncors_allowed_origins = [%s]\n\n[webserver.connection]\nhost = ""\nport = 8000\n\n[mods]\ndev_directories = ["../mods/packages"]\n' "$MARKER" "$ORIGINS" > "$CONFIG_FILE"
 fi
 
 if pgrep -f "planarally.py" >/dev/null 2>&1; then
