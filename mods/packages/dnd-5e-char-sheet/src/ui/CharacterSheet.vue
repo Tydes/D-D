@@ -7,6 +7,7 @@ import CharacterPage from "./CharacterPage.vue";
 import { useOpenedSheetCharacter, useOpenedStats } from "./data";
 import EquipmentPage from "./EquipmentPage.vue";
 import LorePage from "./LorePage.vue";
+import SimpleSheet from "./SimpleSheet.vue";
 import SpellsPage from "./SpellsPage.vue";
 
 const stats = useOpenedStats();
@@ -21,6 +22,25 @@ function close(): void {
 defineExpose({ close });
 
 const page = ref<"character" | "equipment" | "spells" | "lore">("character");
+
+// The simple sheet is the default; the choice is remembered per browser
+const VIEW_KEY = "dnd-5e-char-sheet:view";
+function storedView(): "simple" | "advanced" {
+    try {
+        return localStorage.getItem(VIEW_KEY) === "advanced" ? "advanced" : "simple";
+    } catch {
+        return "simple";
+    }
+}
+const view = ref<"simple" | "advanced">(storedView());
+function setView(next: "simple" | "advanced"): void {
+    view.value = next;
+    try {
+        localStorage.setItem(VIEW_KEY, next);
+    } catch {
+        // Storage can be unavailable, e.g. in a private window: the choice then lasts until the sheet closes
+    }
+}
 const pos = ref({ x: 16, y: 16 });
 
 onMounted(() => {
@@ -59,7 +79,12 @@ function onDragStart(event: PointerEvent): void {
 
 <template>
     <div class="float" :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" @click.stop="$emit('focus')">
-        <div class="frame-bar" @pointerdown="onDragStart">
+        <div v-if="view === 'simple'" class="frame-bar" @pointerdown="onDragStart">
+            <span class="frame-title">Character sheet</span>
+            <button type="button" class="close" aria-label="Close" @click="close">×</button>
+        </div>
+        <div v-else class="frame-bar" @pointerdown="onDragStart">
+            <button type="button" class="back" @click="setView('simple')">← Simple view</button>
             <button
                 type="button"
                 role="tab"
@@ -99,7 +124,14 @@ function onDragStart(event: PointerEvent): void {
             <button type="button" class="close" aria-label="Close" @click="close">×</button>
         </div>
         <div class="sheet-body">
-            <CharacterPage v-if="page === 'character'" :model-value="character" :stats="stats" class="sheet-page" />
+            <SimpleSheet
+                v-if="view === 'simple'"
+                :model-value="character"
+                :stats="stats"
+                class="sheet-page"
+                @advanced="setView('advanced')"
+            />
+            <CharacterPage v-else-if="page === 'character'" :model-value="character" :stats="stats" class="sheet-page" />
             <EquipmentPage v-else-if="page === 'equipment'" :stats="stats" class="sheet-page" />
             <SpellsPage v-else-if="page === 'spells'" :model-value="character" :stats="stats" class="sheet-page" />
             <LorePage v-else :model-value="character" :stats="stats" class="sheet-page" />
@@ -151,6 +183,15 @@ function onDragStart(event: PointerEvent): void {
 .frame-bar button.on {
     background: #f4ead8;
     color: #2a2118;
+}
+
+.frame-title {
+    padding: 0.2rem 0.75rem;
+    font-family: Palatino, "Palatino Linotype", Georgia, serif;
+}
+
+.frame-bar .back {
+    border-right: 1px solid rgba(244, 234, 216, 0.3);
 }
 
 .frame-bar .close {
