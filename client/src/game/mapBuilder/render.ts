@@ -16,7 +16,7 @@ import { locationSettingsState } from "../systems/settings/location/state";
 
 import { parseCell } from "./grid";
 import { DEFAULT_SUN, DEFAULT_WALLS } from "./grid";
-import type { GridLayerData, SunSettings, WallSettings } from "./grid";
+import type { FloorGridState, GridLayerData, SunSettings, WallSettings } from "./grid";
 import type { CellChange, EdgeChange } from "./grid";
 import { traceOutline } from "./outline";
 import type { EdgeSegment, WallPolyline } from "./outline";
@@ -54,7 +54,31 @@ export function clearGeometryCache(): void {
 
 // ---------------------------------------------------------------- live stroke preview (DM only)
 
+export interface StampGhost {
+    cells: [number, number][];
+    edges: [string, "wall" | "door" | "window"][];
+    props: { src: string; x: number; y: number; w: number; h: number; rot: number }[];
+}
+
+const ghostImages = new Map<string, HTMLImageElement>();
+
+function ghostImage(src: string, floorName: string): HTMLImageElement {
+    let img = ghostImages.get(src);
+    if (img === undefined) {
+        img = new Image();
+        img.addEventListener("load", () => {
+            const floor = floorSystem.getFloor({ name: floorName }, false);
+            if (floor !== undefined) floorSystem.getLayer(floor, LayerName.Map)?.invalidate(true);
+        });
+        img.src = src;
+        ghostImages.set(src, img);
+    }
+    return img;
+}
+
 export const preview = {
+    /** Stamp mode: what a click would place, drawn as a ghost */
+    stamp: undefined as StampGhost | undefined,
     floor: undefined as string | undefined,
     cells: [] as CellChange[],
     edges: [] as EdgeChange[],
@@ -422,25 +446,39 @@ export function drawMapBuilderBackground(
     ctx.restore();
 }
 
-/** Called from MapLayer.draw for every floor. */
-export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId): void {
-    const floor = floorSystem.getFloor({ id: floorId });
-    if (floor === undefined) return;
-    const grid = grids.get(floor.name);
-    if (grid === undefined) return;
-
-    const isDmEditing = gameState.raw.isDm && grid.editing;
-    const hasPreview = gameState.raw.isDm && preview.floor === floor.name;
-    let data = isDmEditing || hasPreview ? grid.draft : grid.published;
-    if (hasPreview) data = getEffectivePreview(grid.draft);
-    if (data.cells.size === 0 && data.edges.size === 0 && !hasPreview) return;
-
-    const geometry = getGeometry(data);
-    const { zoom, panX, panY } = positionState.readonly;
-
+function drawStampGhost(ctx: CanvasRenderingContext2D, ghost: StampGhost, floorName: string): void {
     ctx.save();
-    ctx.transform(zoom, 0, 0, zoom, panX * zoom, panY * zoom);
+    ctx.fillStyle = ADD_PREVIEW;
+    for (const [x, y] of ghost.cells) ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+    ctx.lineWidth = WALL_WIDTH * CELL;
+    for (const [key, kind] of ghost.edges) {
+        const [x1, y1, x2, y2] = edgeSegment(key);
+        ctx.strokeStyle = kind === "door" ? DOOR_FILL : kind === "window" ? WINDOW_FILL : WALL_COLOUR;
+        ctx.beginPath();
+        ctx.moveTo(x1 * CELL, y1 * CELL);
+        ctx.lineTo(x2 * CELL, y2 * CELL);
+        ctx.stroke();
+    }
+    ctx.globalAlpha = 0.75;
+    for (const p of ghost.props) {
+        const img = ghostImage(p.src, floorName);
+        const [rw, rh] = p.rot % 2 === 0 ? [p.w, p.h] : [p.h, p.w];
+        const cx = (p.x + rw / 2) * CELL;
+        const cy = (p.y + rh / 2) * CELL;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((p.rot % 4) * (Math.PI / 2));
+        if (img.complete && img.naturalWidth > 0)
+            ctx.drawImage(img, (-p.w * CELL) / 2, (-p.h * CELL) / 2, p.w * CELL, p.h * CELL);
+        ctx.strokeStyle = EDGE_HOVER;
+        ctx.lineWidth = 2;
+        ctx.strokeRect((-p.w * CELL) / 2, (-p.h * CELL) / 2, p.w * CELL, p.h * CELL);
+        ctx.restore();
+    }
+    ctx.restore();
+}
 
+function drawFloorsPass(ctx: CanvasRenderingContext2D, grid: FloorGridState, geometry: Geometry): void {
     // Sun shadows, only in daylight
     const sun = grid.settings.sun ?? DEFAULT_SUN;
     if (sun.enabled && locationSettingsState.raw.ambientLight.value) drawSunShadows(ctx, geometry, sun);
@@ -451,6 +489,50 @@ export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId):
         ctx.beginPath();
         for (const [x, y, len] of runs) ctx.rect(x * CELL, y * CELL, len * CELL, CELL);
         ctx.fill();
+    }
+}
+
+/**
+ * Called from MapLayer.draw for every floor, twice:
+ * - "floors" before the map layer's own shapes: sun shadows and floors, so props and images sit on the floor
+ * - "overlay" after them: walls, doors, windows and editing helpers, so walls frame the furniture
+ */
+export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId, pass: "floors" | "overlay"): void {
+    const floor = floorSystem.getFloor({ id: floorId });
+    if (floor === undefined) return;
+    const grid = grids.get(floor.name);
+    const showGhost =
+        gameState.raw.isDm &&
+        preview.stamp !== undefined &&
+        mapBuilderState.toolActive &&
+        mapBuilderState.mode === "stamp";
+
+    const isDmEditing = gameState.raw.isDm && (grid?.editing ?? false);
+    const hasPreview = gameState.raw.isDm && preview.floor === floor.name;
+    let data = grid === undefined ? undefined : isDmEditing || hasPreview ? grid.draft : grid.published;
+    if (grid !== undefined && hasPreview) data = getEffectivePreview(grid.draft);
+    if (grid === undefined || data === undefined || (data.cells.size === 0 && data.edges.size === 0 && !hasPreview)) {
+        // Nothing painted yet, but the stamp ghost should still follow the cursor
+        if (showGhost && pass === "overlay") {
+            const { zoom, panX, panY } = positionState.readonly;
+            ctx.save();
+            ctx.transform(zoom, 0, 0, zoom, panX * zoom, panY * zoom);
+            drawStampGhost(ctx, preview.stamp!, floor.name);
+            ctx.restore();
+        }
+        return;
+    }
+
+    const geometry = getGeometry(data);
+    const { zoom, panX, panY } = positionState.readonly;
+
+    ctx.save();
+    ctx.transform(zoom, 0, 0, zoom, panX * zoom, panY * zoom);
+
+    if (pass === "floors") {
+        drawFloorsPass(ctx, grid, geometry);
+        ctx.restore();
+        return;
     }
 
     // Walls
@@ -483,6 +565,7 @@ export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId):
             ctx.stroke();
         }
     }
+    if (showGhost) drawStampGhost(ctx, preview.stamp!, floor.name);
     if (gameState.raw.isDm && mapBuilderState.toolActive && mapBuilderState.mode === "light") {
         drawLightMarkers(ctx, floorId);
     }

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="256" viewBox="0 0 128 256">
+<!-- Map Builder stamp: original art for this project -->
+<rect x="8" y="6" width="112" height="244" fill="#6b6253" stroke="#2b2015" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="12" y="10" width="104" height="30" fill="#e3ddd0" stroke="#2b2015" stroke-width="3"/><rect x="12" y="40" width="104" height="30" fill="#d6cfbf" stroke="#2b2015" stroke-width="3"/><rect x="12" y="70" width="104" height="30" fill="#c8c0ae" stroke="#2b2015" stroke-width="3"/><rect x="12" y="100" width="104" height="30" fill="#b9b19e" stroke="#2b2015" stroke-width="3"/><rect x="12" y="130" width="104" height="30" fill="#aaa18d" stroke="#2b2015" stroke-width="3"/><rect x="12" y="160" width="104" height="30" fill="#9a917d" stroke="#2b2015" stroke-width="3"/><rect x="12" y="190" width="104" height="30" fill="#8b826e" stroke="#2b2015" stroke-width="3"/><rect x="12" y="220" width="104" height="30" fill="#7c735f" stroke="#2b2015" stroke-width="3"/>
+<path d="M64 228 V40 M48 58 L64 40 L80 58" stroke="#2b2015" stroke-width="5" fill="none"/>
+</svg>

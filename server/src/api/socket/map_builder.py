@@ -594,3 +594,52 @@ async def set_settings(sid: str, raw_data: Any):
         room=pr.active_location.get_path(),
         skip_sid=sid,
     )
+
+
+# ---------------------------------------------------------------- built-in stamps
+
+
+STAMP_NAME_RE = re.compile(r"^[a-z0-9-]{1,40}$")
+
+
+@sio.on("MapBuilder.Stamps.Ensure", namespace=GAME_NS)
+@auth.login_required(app, sio, "game")
+async def ensure_stamps(sid: str, raw_data: Any = None):
+    """
+    DM: make sure every built-in stamp image (server/static/img/stamps/*.png) exists as a regular asset,
+    so props can be placed as ordinary image shapes. Returns {name: {"assetId": int, "fileHash": str}}.
+    The files ship with the app; nothing is read from the client.
+    """
+    import hashlib
+
+    from ...db.models.asset import Asset
+    from ...storage import get_storage
+    from ...utils import STATIC_DIR
+
+    pr: PlayerRoom = game_state.get(sid)
+    if pr.role != Role.DM:
+        logger.warning(f"{pr.player.name} attempted to install Map Builder stamps")
+        return {}
+
+    storage = get_storage()
+    result: dict[str, dict[str, Any]] = {}
+    for path in sorted((STATIC_DIR / "img" / "stamps").glob("*.png")):
+        name = path.stem
+        if not STAMP_NAME_RE.match(name):
+            continue
+        data = path.read_bytes()
+        file_hash = hashlib.sha1(data).hexdigest()
+        if not await storage.exists(file_hash):
+            await storage.store(file_hash, data)
+        asset, created = Asset.get_or_create(
+            file_hash=file_hash,
+            kind="regular",
+            defaults={"extension": "png", "file_size": len(data)},
+        )
+        if created:
+            try:
+                await asset.generate_thumbnails()
+            except Exception:  # thumbnails are optional
+                logger.exception(f"Could not create thumbnails for stamp {name}")
+        result[name] = {"assetId": asset.id, "fileHash": file_hash}
+    return result

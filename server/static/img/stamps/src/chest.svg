@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Map Builder stamp: original art for this project -->
+<rect x="12" y="26" width="104" height="76" rx="8" fill="#8b5a2b" stroke="#2b2015" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M12 50 H116" stroke="#2b2015" stroke-width="4"/>
+<path d="M38 26 V102 M90 26 V102" stroke="#c9a227" stroke-width="7"/>
+<rect x="54" y="42" width="20" height="18" rx="3" fill="#e0c050" stroke="#2b2015" stroke-width="3"/>
+</svg>

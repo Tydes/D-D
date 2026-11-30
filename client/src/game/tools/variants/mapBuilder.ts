@@ -16,6 +16,7 @@ import type { Cell } from "../../mapBuilder/brushes";
 import type { CellChange, EdgeChange } from "../../mapBuilder/grid";
 import { edgeKey } from "../../mapBuilder/outline";
 import { clearPreview, preview, setPreview } from "../../mapBuilder/render";
+import { placeStamp, planStamp } from "../../mapBuilder/stampPlacement";
 import { mapBuilderState } from "../../mapBuilder/state";
 import type { LightPreset, MapBuilderMode } from "../../mapBuilder/state";
 import { styleIdOf } from "../../mapBuilder/textures";
@@ -81,6 +82,7 @@ class MapBuilderTool extends Tool implements ITool {
     private strokeEdges = new Map<string, EdgeChange>();
     private wallStrokeErases = false;
     private wallStart: [number, number] | undefined;
+    private lastStampCell: Cell | undefined;
     private wallFirstEdge: string | undefined;
     private shiftHeld = false;
 
@@ -110,15 +112,40 @@ class MapBuilderTool extends Tool implements ITool {
 
     onDeselect(): void {
         this.state.toolActive = false;
+        preview.stamp = undefined;
         this.cancelStroke();
         preview.hoverEdge = undefined;
         this.invalidate();
+    }
+
+    /** Rebuild the stamp ghost at the last hovered cell (after moving, rotating or picking another stamp). */
+    updateStampGhost(): void {
+        if (this.state.mode !== "stamp" || this.lastStampCell === undefined) {
+            preview.stamp = undefined;
+        } else {
+            const plan = planStamp(this.state.stamp, this.state.stampRotation, ...this.lastStampCell);
+            preview.stamp =
+                plan === undefined
+                    ? undefined
+                    : {
+                          cells: plan.prefab?.cells.map(([x, y]) => [x, y]) ?? [],
+                          edges: plan.prefab?.edges.map(([k, v]) => [k, v.kind]) ?? [],
+                          props: plan.props.map((p) => ({ src: p.src, x: p.x, y: p.y, w: p.w, h: p.h, rot: p.rot })),
+                      };
+        }
+        this.invalidate();
+    }
+
+    rotateStamp(direction: 1 | -1): void {
+        this.state.stampRotation = (this.state.stampRotation + direction + 4) % 4;
+        this.updateStampGhost();
     }
 
     setMode(mode: MapBuilderMode): void {
         this.cancelStroke();
         this.state.mode = mode;
         if (!this.usesEdges) preview.hoverEdge = undefined;
+        if (mode !== "stamp") preview.stamp = undefined;
         this.invalidate();
     }
 
@@ -171,6 +198,12 @@ class MapBuilderTool extends Tool implements ITool {
         const floor = this.floorName!;
 
         if (this.state.mode === "style") return Promise.resolve(); // the Style panel is all buttons
+
+        if (this.state.mode === "stamp") {
+            const [cx, cy] = cellAt(lp);
+            void placeStamp({ ...this.state.stamp }, this.state.stampRotation, cx, cy);
+            return Promise.resolve();
+        }
 
         if (this.state.mode === "light") {
             // Click an existing light to remove it, otherwise place the chosen preset in the middle of the square
@@ -229,6 +262,12 @@ class MapBuilderTool extends Tool implements ITool {
 
     onMove(lp: LocalPoint, event: MouseEvent | TouchEvent | undefined): Promise<void> {
         if (!this.canEdit()) return Promise.resolve();
+
+        if (this.state.mode === "stamp") {
+            this.lastStampCell = cellAt(lp);
+            this.updateStampGhost();
+            return Promise.resolve();
+        }
 
         if (this.usesEdges) {
             if (this.active.value && this.wallStart !== undefined) {
@@ -311,7 +350,13 @@ class MapBuilderTool extends Tool implements ITool {
                 g: "window",
                 l: "light",
                 s: "style",
+                t: "stamp",
             };
+            if (this.state.mode === "stamp" && event.key.toLowerCase() === "r") {
+                event.preventDefault();
+                this.rotateStamp(event.shiftKey ? -1 : 1);
+                return;
+            }
             const mode = modes[event.key.toLowerCase()];
             if (mode !== undefined) {
                 event.preventDefault();
