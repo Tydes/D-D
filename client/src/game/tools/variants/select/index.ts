@@ -28,6 +28,7 @@ import { sendShapePositionUpdate, sendShapeSizeUpdate } from "../../../api/emits
 import { calculateDelta } from "../../../drag";
 import { getGlobalId, getShape } from "../../../id";
 import { getLocalPointFromEvent } from "../../../input/mouse";
+import type { ILayer } from "../../../interfaces/layer";
 import type { IShape } from "../../../interfaces/shape";
 import { isMapBuilderDoor, showPickLockPrompt } from "../../../mapBuilder/pickLock";
 import { LayerName } from "../../../models/floor";
@@ -913,6 +914,17 @@ class SelectTool extends Tool implements ISelectTool {
                 return Promise.resolve(true);
             }
         }
+        // Nothing on the active layer: look through the other layers of this floor (top first).
+        // Right-clicking a token while the Map layer is active should still give the token's menu.
+        const other = findShapeOnOtherLayer(globalMouse, layer.name);
+        if (other !== undefined) {
+            floorSystem.selectLayer(other.layer.name);
+            selectedSystem.set(other.shape.id);
+            other.layer.invalidate(true);
+            openShapeContextMenu(event);
+            return Promise.resolve(true);
+        }
+
         // Fallback to default context menu
         openDefaultContextMenu(event);
         return Promise.resolve(true);
@@ -1193,3 +1205,26 @@ class SelectTool extends Tool implements ISelectTool {
 }
 
 export const selectTool = new SelectTool();
+
+/**
+ * Finds the top-most shape under the mouse on another selectable layer of the current floor
+ * that this user may work on (players only get their editable layers, e.g. Tokens).
+ */
+function findShapeOnOtherLayer(point: GlobalPoint, skip: LayerName): { layer: ILayer; shape: IShape } | undefined {
+    const floor = floorState.currentFloor.value;
+    if (floor === undefined) return undefined;
+    const layers = floorSystem
+        .getLayers(floor)
+        .filter((l) => l.name !== skip && l.selectable && (gameState.raw.isDm || l.playerEditable));
+    for (let li = layers.length - 1; li >= 0; li--) {
+        const layer = layers[li]!;
+        const shapes = layer.getShapes({ onlyInView: true }).filter((sh) => !(sh.options.skipDraw ?? false));
+        for (let i = shapes.length - 1; i >= 0; i--) {
+            const shape = shapes[i]!;
+            if (!shape.contains(point)) continue;
+            if (!gameState.raw.isDm && !accessSystem.hasAccessTo(shape.id, "edit")) continue;
+            return { layer, shape };
+        }
+    }
+    return undefined;
+}

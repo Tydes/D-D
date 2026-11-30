@@ -750,7 +750,8 @@ function n(e: any): number {
 
 <style scoped lang="scss">
 .modal-header {
-    background-color: #ff7052;
+    background-color: var(--pa-primary);
+    color: var(--pa-on-primary);
     padding: 10px;
     font-size: 20px;
     font-weight: bold;
@@ -820,11 +821,11 @@ function n(e: any): number {
     align-items: center;
     min-width: 275px;
     margin: 2px 0;
-    scrollbar-color: #82c8a0 white;
+    scrollbar-color: var(--pa-primary) white;
 
     > div:nth-child(odd) {
         background-color: #e1eae5;
-        scrollbar-color: #82c8a0 #e1eae5;
+        scrollbar-color: var(--pa-primary) #e1eae5;
     }
 }
 
@@ -840,8 +841,8 @@ function n(e: any): number {
 
     &.owned-actor {
         box-shadow:
-            15px 0px 8px -10px #82c8a0,
-            -15px 0px 8px -10px #82c8a0;
+            15px 0px 8px -10px var(--pa-primary),
+            -15px 0px 8px -10px var(--pa-primary);
     }
 }
 
@@ -881,7 +882,7 @@ function n(e: any): number {
     }
 
     &:hover {
-        outline: solid 2px #82c8a0;
+        outline: solid 2px var(--pa-primary);
 
         > .remove {
             display: block;
@@ -991,7 +992,7 @@ function n(e: any): number {
         padding: 0 2px;
     }
     &.initiative-selected {
-        background-color: #82c8a0;
+        background-color: var(--pa-primary);
         box-shadow: 0px 8px 10px -10px rgba(0, 0, 0, 0.75);
         scale: 103%;
     }
@@ -1100,9 +1101,9 @@ function n(e: any): number {
         max-height 0.2s ease;
 
     &.initiative-selected {
-        background-color: #82c8a0;
+        background-color: var(--pa-primary);
         box-shadow: -2px 5px 6px -6px rgba(0, 0, 0, 0.75);
-        scrollbar-color: #e1eae5 #82c8a0;
+        scrollbar-color: #e1eae5 var(--pa-primary);
     }
     > .initiative-effect-info:not(:nth-last-child(1 of .initiative-effect-info)) {
         z-index: 1;
@@ -1219,7 +1220,7 @@ function n(e: any): number {
         rotate: 180deg;
         scale: 105%;
         transform-origin: center center;
-        filter: drop-shadow(0px 0px 3px #82c8a0);
+        filter: drop-shadow(0px 0px 3px var(--pa-primary));
     }
     &:active svg {
         scale: 95%;
@@ -1230,7 +1231,7 @@ function n(e: any): number {
     display: flex;
     align-items: center;
     justify-content: center;
-    border: solid 2px #82c8a0;
+    border: solid 2px var(--pa-primary);
     border-radius: 5px;
     padding: 5px;
 
@@ -1244,7 +1245,7 @@ function n(e: any): number {
     &:hover:not(.disabled) {
         transform: scale(110%);
         color: white;
-        background-color: #82c8a0;
+        background-color: var(--pa-primary);
         cursor: pointer;
     }
     &:hover.disabled {
@@ -1285,12 +1286,12 @@ function n(e: any): number {
         display: flex;
         > button {
             border-radius: 5px;
-            border: solid 2px #82c8a0;
+            border: solid 2px var(--pa-primary);
             margin: 5px;
             font-size: 1.1rem;
             transition: all 0.1s ease;
             &:hover {
-                background-color: #82c8a0;
+                background-color: var(--pa-primary);
                 color: white;
                 transform: scale(102%);
                 cursor: pointer;

@@ -5,12 +5,14 @@ import { POSITION, useToast } from "vue-toastification";
 
 import { activeShapeStore } from "../../store/activeShape";
 import { coreStore } from "../../store/core";
+import { ToolName } from "../models/tools";
 import { gameState } from "../systems/game/state";
 import { closeInitiativeDialog } from "../systems/initiative/ui";
 import { positionSystem } from "../systems/position";
 import { positionState } from "../systems/position/state";
 import { roomState } from "../systems/room/state";
 import { uiState } from "../systems/ui/state";
+import { activeTool } from "../tools/tools";
 
 import Annotation from "./Annotation.vue";
 import Chat from "./Chat.vue";
@@ -22,8 +24,11 @@ import LocationBar from "./menu/LocationBar.vue";
 import MenuBar from "./menu/MenuBar.vue";
 import ModalStack from "./ModalStack.vue";
 import SelectionInfo from "./SelectionInfo.vue";
+import CharacterCard from "./shell/CharacterCard.vue";
 import LayersPanel from "./shell/LayersPanel.vue";
+import ShellIcon from "./shell/ShellIcon.vue";
 import TopBar from "./shell/TopBar.vue";
+import TurnOrderBar from "./shell/TurnOrderBar.vue";
 import ZoomControl from "./shell/ZoomControl.vue";
 import UpdateToast from "./toasts/UpdateToast.vue";
 import CreateTokenDialog from "./tokendialog/CreateTokenDialog.vue";
@@ -151,8 +156,24 @@ function toggleMenu(): void {
                 <div id="tool-dock"></div>
                 <LayersPanel />
             </div>
+            <div id="turn-order-dock">
+                <TurnOrderBar />
+            </div>
+            <!-- Bottom left: the player's character card, chat and dice -->
             <div id="chat-dock">
-                <Chat v-if="roomState.reactive.enableChat" />
+                <CharacterCard />
+                <div class="chat-row">
+                    <Chat v-if="roomState.reactive.enableChat" />
+                    <button
+                        v-if="roomState.reactive.enableDice"
+                        class="dock-button"
+                        :class="{ 'dock-button-on': activeTool === ToolName.Dice }"
+                        @click="activeTool = activeTool === ToolName.Dice ? ToolName.Select : ToolName.Dice"
+                    >
+                        <ShellIcon name="dice" :size="16" />
+                        {{ t("game.ui.shell.dock.roll_dice") }}
+                    </button>
+                </div>
             </div>
             <ZoomControl id="zoom" />
         </div>
@@ -223,11 +244,55 @@ function toggleMenu(): void {
 
 #chat-dock {
     position: absolute;
-    left: 0;
-    bottom: 0;
+    left: 12px;
+    bottom: 12px;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    gap: 10px;
+
+    .chat-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+    }
+}
+
+.dock-button {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 14px;
+    border: solid 1px var(--pa-border);
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+    background-color: var(--pa-panel);
+    color: var(--pa-text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+        border-color: var(--pa-primary);
+    }
+
+    &.dock-button-on {
+        border-color: var(--pa-primary);
+        color: var(--pa-primary);
+    }
+}
+
+#turn-order-dock {
+    position: absolute;
+    top: 12px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
 }
 
 #zoom {

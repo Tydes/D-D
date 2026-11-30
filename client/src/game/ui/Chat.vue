@@ -9,6 +9,7 @@ import { compendiumSystem } from "../systems/compendium";
 import { playerSystem } from "../systems/players";
 
 import RuleSuggest from "./compendium/RuleSuggest.vue";
+import ShellIcon from "./shell/ShellIcon.vue";
 
 const { t } = useI18n();
 
@@ -120,15 +121,15 @@ function handleMessage(event: KeyboardEvent): void {
         <img v-if="enlargedUrl" :src="enlargedUrl" alt="Enlarged chat image" />
     </dialog>
     <div id="chat" :class="{ collapsed: !expanded }">
-        <div id="chat-title" @click="toggleChat">
-            <div>
-                {{ t("game.ui.chat.title") }}
-                <span v-show="chatState.raw.messages.length > messagesSeenCount">
-                    ({{ chatState.raw.messages.length - messagesSeenCount }})
-                </span>
-            </div>
-            <font-awesome-icon v-show="expanded" icon="chevron-down" title="Collapse chat" @click.stop="toggleChat" />
-        </div>
+        <button id="chat-title" type="button" :aria-expanded="expanded" @click="toggleChat">
+            <ShellIcon name="chat" :size="16" />
+            <span>{{ t("game.ui.chat.title") }}</span>
+            <span v-show="chatState.reactive.messages.length > messagesSeenCount" class="chat-unread">
+                {{ chatState.reactive.messages.length - messagesSeenCount }}
+            </span>
+            <span class="chat-spacer"></span>
+            <ShellIcon v-show="expanded" name="chevronDown" :size="15" />
+        </button>
         <div v-show="expanded" id="chat-container" ref="chatContainer" @click="compendiumSystem.ruleClick">
             <template
                 v-for="[i, message] of chatState.reactive.messages.entries()"
@@ -168,50 +169,59 @@ dialog {
     min-width: 20rem;
     max-width: 75vw;
 
-    margin-left: 1.5rem;
-
-    background-color: lightblue;
-    border-radius: 0.75rem;
-    border: solid 2px lightblue;
+    border: solid 1px var(--pa-border);
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+    background-color: var(--pa-panel);
+    color: var(--pa-text);
+    color-scheme: var(--pa-color-scheme);
 
     pointer-events: auto;
-
-    opacity: 0.75;
 
     resize: horizontal;
     overflow: auto;
 
     &.collapsed {
-        min-width: 7.5rem;
-        width: 7.5rem;
+        min-width: 0;
+        width: auto;
+        resize: none;
     }
 
     &:hover,
     &:focus-within {
-        opacity: 1;
         z-index: 1;
     }
 
     #chat-title {
         display: flex;
-        justify-content: space-between;
         align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 14px;
+        border: none;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
 
-        padding: 0.25rem 1rem;
-
-        font-weight: bold;
-
-        &:hover {
-            cursor: pointer;
+        &:focus-visible {
+            outline: solid 2px var(--pa-accent);
+            outline-offset: -2px;
         }
 
-        svg {
-            padding: 0.25rem;
+        .chat-unread {
+            padding: 1px 7px;
+            border-radius: 999px;
+            background-color: var(--pa-primary);
+            color: var(--pa-on-primary);
+            font-size: 11px;
+            font-weight: 700;
+        }
 
-            &:hover {
-                background-color: lightgray;
-                border-radius: 5rem;
-            }
+        .chat-spacer {
+            flex: 1;
         }
     }
 
@@ -223,9 +233,8 @@ dialog {
         padding: 1rem;
         padding-right: 0;
 
-        border-top-left-radius: 0.75rem;
-        border-top-right-radius: 0.75rem;
-        background-color: aliceblue;
+        border-top: solid 1px var(--pa-border);
+        background-color: var(--pa-panel-2);
 
         max-height: 35rem;
         overflow-y: scroll;
@@ -234,6 +243,7 @@ dialog {
 
         .author {
             font-weight: bold;
+            color: var(--pa-accent-text);
         }
 
         .message {
@@ -246,6 +256,10 @@ dialog {
                 &:last-child {
                     margin-bottom: 0;
                 }
+            }
+
+            :deep(a) {
+                color: var(--pa-accent-text);
             }
 
             :deep(img) {
@@ -262,7 +276,11 @@ dialog {
         margin: 0.5rem;
         padding: 0.5rem;
         resize: none;
+        border: solid 1px var(--pa-border);
         border-radius: 0.5rem;
+        background-color: var(--pa-panel-2);
+        color: var(--pa-text);
+        font: inherit;
         height: 2.2rem;
     }
 }
