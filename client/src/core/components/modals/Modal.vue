@@ -99,7 +99,8 @@ function updatePosition(): void {
     if (c.offsetWidth === 0 && c.offsetHeight === 0) return;
 
     containerX = (window.innerWidth - c.offsetWidth) / 2;
-    containerY = (window.innerHeight - c.offsetHeight) / 2;
+    // Never start under the top bar (48px) or off the top of the screen
+    containerY = Math.max(56, (window.innerHeight - c.offsetHeight) / 2);
     containerWidth = c.offsetWidth;
 
     setHorizontalAxis(containerX);
@@ -145,6 +146,8 @@ function dragEnd(event: DragEvent): void {
         if (containerX > window.innerWidth - 100) containerX = window.innerWidth - 100;
         if (containerY < 0) containerY = 0;
         if (containerY > window.innerHeight - 100) containerY = window.innerHeight - 100;
+        // Keep the header reachable so the window can always be dragged back
+        if (containerY < 0) containerY = 0;
 
         setHorizontalAxis(containerX);
         container.value!.style.top = `${containerY}px`;

@@ -8,7 +8,7 @@ import Modal from "./Modal.vue";
 
 const { tabs } = defineProps<{
     visible: boolean;
-    tabs: (PanelTab & { props?: object })[];
+    tabs: (PanelTab & { props?: object; group?: string })[];
 }>();
 
 const emit = defineEmits<{
@@ -29,6 +29,12 @@ const activeTab = computed(() => {
     };
 });
 
+// A group heading is drawn above the first tab of each group
+function startsGroup(index: number): boolean {
+    const group = tabs[index]?.group;
+    return group !== undefined && group !== tabs[index - 1]?.group;
+}
+
 function setSelection(id: string): void {
     selection.value = id;
 }
@@ -40,26 +46,33 @@ function hideModal(): void {
 </script>
 
 <template>
-    <Modal :visible="visible" :colour="'rgba(255, 255, 255, 0.8)'" :mask="false">
+    <Modal :visible="visible" :colour="'var(--pa-panel)'" :mask="false">
         <template #header="m">
             <div class="modal-header" draggable="true" @dragstart="m.dragStart" @dragend="m.dragEnd">
                 <div><slot name="title"></slot></div>
-                <div class="header-close" :title="t('common.close')" @click.stop="hideModal">
-                    <font-awesome-icon :icon="['far', 'window-close']" />
-                </div>
+                <button class="header-close" type="button" :title="t('common.close')" @click.stop="hideModal">
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </button>
             </div>
         </template>
         <div class="modal-body">
             <div id="categories">
-                <div
-                    v-for="tab of tabs"
-                    :key="tab.id"
-                    class="category"
-                    :class="{ selected: tab.id === selection }"
-                    @click="setSelection(tab.id)"
-                >
-                    {{ tab.label }}
-                </div>
+                <template v-for="(tab, index) of tabs" :key="tab.id">
+                    <div v-if="startsGroup(index)" class="category-group">{{ tab.group }}</div>
+                    <div
+                        class="category"
+                        :class="{ selected: tab.id === selection }"
+                        role="tab"
+                        :aria-selected="tab.id === selection"
+                        tabindex="0"
+                        @click="setSelection(tab.id)"
+                        @keydown.enter="setSelection(tab.id)"
+                    >
+                        {{ tab.label }}
+                    </div>
+                </template>
             </div>
             <div style="display: flex; flex-direction: column">
                 <template v-if="activeTab">
@@ -74,22 +87,53 @@ function hideModal(): void {
 
 <style scoped lang="scss">
 .modal-header {
-    background-color: #ff7052;
-    padding: 10px;
-    font-size: 20px;
-    font-weight: bold;
+    position: relative;
+    padding: 12px 48px 12px 16px;
+    border-bottom: solid 1px var(--pa-border);
+    background-color: var(--pa-panel);
+    color: var(--pa-text);
+    font-size: 17px;
+    font-weight: 700;
     cursor: move;
 }
 
 .header-close {
     position: absolute;
-    top: 5px;
-    right: 5px;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--pa-muted);
+    cursor: pointer;
+
+    svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+    }
+
+    &:hover {
+        background-color: var(--pa-panel-2);
+        color: var(--pa-text);
+    }
 }
 
 .modal-body {
     display: flex;
     flex-direction: row;
+    // Tall panels scroll instead of running off the screen
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+    color: var(--pa-text);
+    color-scheme: var(--pa-color-scheme);
 }
 
 * {
@@ -97,31 +141,57 @@ function hideModal(): void {
 }
 
 #categories {
-    width: 7.5em;
-    background-color: rgba(0, 0, 0, 0);
-    border-right: solid 1px #82c8a0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 9.5em;
+    padding: 8px;
+    border-right: solid 1px var(--pa-border);
+    background-color: var(--pa-panel);
+}
+
+.category-group {
+    margin: 10px 8px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--pa-muted);
+
+    &:first-child {
+        margin-top: 4px;
+    }
 }
 
 .category {
-    border-bottom: solid 1px #82c8a0;
-    padding: 5px;
-    text-align: right;
-    background-color: white;
-    padding-right: 10px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    color: var(--pa-text);
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover {
+        background-color: var(--pa-panel-2);
+    }
+
+    &:focus-visible {
+        outline: solid 2px var(--pa-accent);
+        outline-offset: -2px;
+    }
 }
 
 .selected,
-.category:hover {
-    background-color: #82c8a0;
-    font-weight: bold;
-    cursor: pointer;
-    padding-right: 5px;
+.selected:hover {
+    background-color: var(--pa-selected);
+    color: var(--pa-primary);
+    font-weight: 600;
 }
 
 :deep() {
     @layer base-modals {
         .panel {
-            background-color: white;
+            background-color: var(--pa-panel);
+            color: var(--pa-text);
             padding: 1em;
             display: grid;
             grid-template-columns: [setting] 1fr [value] 1fr [end];
@@ -131,14 +201,36 @@ function hideModal(): void {
 
             button {
                 padding: 6px 12px;
-                border: 1px solid lightgray;
-                border-radius: 0.25em;
-                background-color: rgb(235, 235, 228);
+                border: 1px solid var(--pa-border);
+                border-radius: 6px;
+                background-color: var(--pa-panel-2);
+                color: var(--pa-text);
+                cursor: pointer;
+
+                &:hover:not(:disabled) {
+                    border-color: var(--pa-primary);
+                }
             }
 
             input[type="number"],
             input[type="text"] {
                 width: 100%;
+            }
+
+            input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+            select,
+            textarea {
+                padding: 4px 6px;
+                border: 1px solid var(--pa-border);
+                border-radius: 6px;
+                background-color: var(--pa-panel-2);
+                color: var(--pa-text);
+            }
+
+            input[type="checkbox"],
+            input[type="radio"],
+            input[type="range"] {
+                accent-color: var(--pa-primary);
             }
         }
 
@@ -155,7 +247,7 @@ function hideModal(): void {
 
             &:hover > * {
                 cursor: pointer;
-                text-shadow: 0px 0px 1px black;
+                text-shadow: 0px 0px 1px currentColor;
             }
         }
 
@@ -174,14 +266,16 @@ function hideModal(): void {
         .header {
             line-height: 0.1em;
             margin: 20px 0 15px;
-            font-style: italic;
+            font-style: normal;
+            font-weight: 700;
+            color: var(--pa-muted);
             overflow: hidden;
             padding: 0.5em;
 
             &:after {
                 position: relative;
                 width: 100%;
-                border-bottom: 1px solid #000;
+                border-bottom: 1px solid var(--pa-border);
                 content: "";
                 margin-right: -100%;
                 margin-left: 10px;

@@ -207,9 +207,9 @@
                     "create_note": "Create note",
                     "delete_marker": "Delete marker",
                     "no_notes": "No notes",
-                    "dm_settings": "DM Settings",
+                    "dm_settings": "Room settings",
                     "no_markers": "No markers",
-                    "client_settings": "Client Settings",
+                    "client_settings": "My settings",
                     "no_characters": "No characters",
                     "no_players": "No players connected"
                 }
@@ -556,6 +556,26 @@
                     "vision_mode": "Vision Mode:",
                     "default": "Default",
                     "experimental": "Experimental"
+                },
+                "SettingsHub": {
+                    "title": "Settings",
+                    "group_room": "Room & players",
+                    "group_map": "Map & grid",
+                    "group_vision": "Lighting & vision",
+                    "group_rules": "Rules & add-ons",
+                    "group_mine": "My display",
+                    "players": "Players & invites",
+                    "features": "Chat & dice",
+                    "grid": "Grid",
+                    "floors": "Floors",
+                    "vision": "Vision & fog",
+                    "varia": "Other options",
+                    "mods": "Add-ons",
+                    "appearance": "Theme & colours",
+                    "display": "Screen",
+                    "behaviour": "Controls",
+                    "initiative": "Turn order",
+                    "performance": "Performance"
                 }
             },
             "templates": {
@@ -932,6 +952,11 @@
                     "next": "Next turn",
                     "end_turn": "End my turn",
                     "open_list": "Open the full turn order"
+                },
+                "PartyCard": {
+                    "title": "Party",
+                    "selected": "Selected",
+                    "focus_hint": "Played by {player}. Click to select and go to this token."
                 }
             },
             "ui": {
