@@ -98,6 +98,10 @@ import {
     faCircleExclamation,
     faFloppyDisk,
     faArrowsToCircle,
+    faEraser,
+    faGripLines,
+    faRoute,
+    faBorderAll,
 } from "@fortawesome/free-solid-svg-icons";
 
 export function loadFontAwesome(): void {
@@ -112,6 +116,10 @@ export function loadFontAwesome(): void {
         faArrowRight,
         faArrowsAlt,
         faArrowsToCircle,
+        faEraser,
+        faGripLines,
+        faRoute,
+        faBorderAll,
         faAt,
         faBell,
         faBellSlash,

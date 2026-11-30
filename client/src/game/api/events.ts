@@ -2,6 +2,7 @@
 import { POSITION, useToast } from "vue-toastification";
 
 import "../dataBlock/events";
+import "../mapBuilder/events";
 import "../systems/access/events";
 import "../systems/assets/events";
 import "../systems/auras/events";

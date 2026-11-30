@@ -722,6 +722,34 @@
                 },
                 "SelectTool": {
                     "show_ruler": "Show ruler"
+                },
+                "MapBuilderTool": {
+                    "paint": "Paint",
+                    "rect": "Rectangle",
+                    "erase": "Erase",
+                    "wall": "Wall",
+                    "corridor": "Corridor",
+                    "paint_hint": "Drag to paint floor squares. Touching areas join up and get walls automatically.",
+                    "rect_hint": "Drag to paint a rectangle of floor. Hold Shift to erase a rectangle instead.",
+                    "erase_hint": "Drag to remove floor squares.",
+                    "wall_hint": "Drag along square edges to add dividing walls. Start on an existing wall to remove walls.",
+                    "corridor_hint": "Drag from one room to another to paint an L-shaped corridor. Hold Shift to bend the other way.",
+                    "width": "Width",
+                    "editing": "Editing: players still see the last published map.",
+                    "published": "Published: this is what players see.",
+                    "unpublished": "You have unpublished changes.",
+                    "bake": "Bake & publish",
+                    "baking": "Publishing…",
+                    "edit": "Edit map",
+                    "discard": "Discard changes",
+                    "discard_confirm": "Throw away all changes since the last publish?",
+                    "preview": "Preview as player",
+                    "preview_hint": "Shows the published map as players see it. Click FP in the toolbar to return.",
+                    "hex_disabled": "The Map Builder only works on square grids. Change the grid type in the location settings to use it.",
+                    "shortcuts": "Shortcuts: P paint · R rectangle · E erase · W wall · C corridor · Ctrl+Z undo · Ctrl+Shift+Z redo",
+                    "cells": "{count} squares",
+                    "timings": "Show timings",
+                    "fill_test": "Fill 100×100 (test)"
                 }
             },
             "ui": {
@@ -882,7 +910,8 @@
         "Filter": "Filter",
         "Vision": "Vision",
         "Spell": "Spell",
-        "Dice": "Dice"
+        "Dice": "Dice",
+        "MapBuilder": "Map Builder"
     },
     "settings": {
         "AccountSettings": {

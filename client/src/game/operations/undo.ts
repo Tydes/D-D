@@ -3,6 +3,7 @@ import type { GlobalPoint } from "../../core/geometry";
 import type { LocalId } from "../../core/id";
 import { SyncMode } from "../../core/models/types";
 import { getGlobalId, getLocalId, getShape } from "../id";
+import { mapBuilderSystem } from "../mapBuilder";
 import type { LayerName } from "../models/floor";
 import { ToolName } from "../models/tools";
 import type { ISelectTool } from "../models/tools";
@@ -81,6 +82,8 @@ async function handleOperation(direction: "undo" | "redo"): Promise<void> {
             handleShapeRemove(op.shapes, direction);
         } else if (op.type === "shapeadd") {
             handleShapeRemove(op.shapes, direction === "redo" ? "undo" : "redo");
+        } else if (op.type === "mapbuilder") {
+            mapBuilderSystem.applyHistory(op, direction);
         }
     }
     operationInProgress = false;

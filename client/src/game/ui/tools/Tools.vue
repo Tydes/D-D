@@ -19,6 +19,7 @@ import { activeModeTools, activeTool, activeToolMode, dmTools, toggleActiveMode,
 import DiceTool from "./DiceTool.vue";
 import DrawTool from "./DrawTool.vue";
 import LightTool from "./LightTool.vue";
+import MapBuilderTool from "./MapBuilderTool.vue";
 import MapTool from "./MapTool.vue";
 import RulerTool from "./RulerTool.vue";
 import SelectTool from "./SelectTool.vue";
@@ -147,6 +148,7 @@ function toggleLoS(): void {
             <DrawTool v-lazy-show="activeTool === ToolName.Draw" />
             <RulerTool v-lazy-show="activeTool === ToolName.Ruler" />
             <MapTool v-lazy-show="activeTool === ToolName.Map" />
+            <MapBuilderTool v-lazy-show="activeTool === ToolName.MapBuilder" />
             <LightTool v-lazy-show="activeTool === ToolName.Light" />
             <VisionTool v-lazy-show="activeTool === ToolName.Vision" />
             <DiceTool v-lazy-show="roomState.reactive.enableDice && activeTool === ToolName.Dice" />

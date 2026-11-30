@@ -11,6 +11,7 @@ from ...db.create.floor import create_floor
 from ...db.models.asset_shortcut import AssetShortcut
 from ...db.models.character import Character
 from ...db.models.floor import Floor
+from ...db.models.floor_grid import FloorGrid
 from ...db.models.initiative import Initiative
 from ...db.models.layer import Layer
 from ...db.models.location import Location
@@ -38,6 +39,7 @@ from ..models.mods import ApiRoomMod
 from ..models.players.info import PlayerInfoCore, PlayersInfoSet
 from ..models.players.options import PlayerOptionsSet
 from ..models.room.info import RoomFeatures, RoomInfoSet
+from .map_builder import send_map_builder_data
 
 
 @sio.on("Location.Load", namespace=GAME_NS)
@@ -200,6 +202,8 @@ async def load_location(sid: str, location: Location, *, complete=False):
 
     for floor in floors:
         await _send_game("Board.Floor.Set", transform_floor(floor, pr), room=sid)
+
+    await send_map_builder_data(sid, pr, floors)
 
     # 6. Load Initiative
 
@@ -364,6 +368,17 @@ async def clone_location(sid: str, raw_data: Any):
     for prev_floor in src_location.floors.order_by(Floor.index):
         new_floor = create_floor(new_location, prev_floor.name)
         floor_map[prev_floor.name] = {}
+        prev_grid = FloorGrid.get_or_none(FloorGrid.floor == prev_floor)
+        if prev_grid is not None:
+            FloorGrid.create(
+                floor=new_floor,
+                cell_size=prev_grid.cell_size,
+                cells=prev_grid.cells,
+                edges=prev_grid.edges,
+                published_cells=prev_grid.published_cells,
+                published_edges=prev_grid.published_edges,
+                editing=prev_grid.editing,
+            )
         for prev_layer in prev_floor.layers:
             new_layer = new_floor.layers.where(Layer.name == prev_layer.name).get()
             floor_map[prev_floor.name][prev_layer.name] = new_layer.id

@@ -1,0 +1,357 @@
+"""
+Map Builder socket events.
+
+All write events are DM-only and checked here on the server.
+
+Draft vs published:
+- While the DM edits, cell/edge changes are stored in the draft columns and only sent to other DM connections.
+- On "MapBuilder.Bake" the draft is copied to the published columns and sent to everyone,
+  and the DM client sends the regenerated wall shapes in one batch ("MapBuilder.Walls.Sync"),
+  so players' clients only rebuild vision once.
+"""
+
+import base64
+import json
+import re
+from typing import Any
+
+from pydantic import TypeAdapter, ValidationError
+
+from ... import auth
+from ...app import app, sio
+from ...db.db import db
+from ...db.models.floor import Floor
+from ...db.models.floor_grid import FloorGrid
+from ...db.models.layer import Layer
+from ...db.models.player_room import PlayerRoom
+from ...db.models.shape import Shape
+from ...logs import logger
+from ...models.role import Role
+from ...state.game import game_state
+from ...transform.to_api.shape import transform_shape
+from ..helpers import _send_game
+from ..models.shape import ApiShape
+from .constants import GAME_NS
+
+CHUNK_SIZE = 16
+MAX_COORD = 5000  # cells; far beyond any realistic map
+MAX_CHANGES = 50_000  # per message
+MAX_STYLE = 255
+EDGE_KEY_RE = re.compile(r"^-?\d{1,5},-?\d{1,5},[hv]$")
+EDGE_KINDS = {"wall", "door", "window"}
+MAX_WALL_SHAPES = 5_000  # per sync message
+
+_shape_adapter: TypeAdapter[ApiShape] = TypeAdapter(ApiShape)
+
+
+# ---------------------------------------------------------------- helpers
+
+
+def _get_floor(pr: PlayerRoom, floor_name: Any) -> Floor | None:
+    if not isinstance(floor_name, str):
+        return None
+    return Floor.get_or_none((Floor.location == pr.active_location) & (Floor.name == floor_name))
+
+
+def _get_or_create_grid(floor: Floor) -> FloorGrid:
+    grid = FloorGrid.get_or_none(FloorGrid.floor == floor)
+    if grid is None:
+        grid = FloorGrid.create(floor=floor)
+    return grid
+
+
+def _apply_cell_changes(cells_json: str, changes: list[list[int]]) -> str:
+    data = json.loads(cells_json)
+    chunk_size = int(data.get("chunkSize", CHUNK_SIZE))
+    chunks: dict[str, str] = data.get("chunks", {})
+    decoded: dict[str, bytearray] = {}
+
+    for x, y, style in changes:
+        cx, cy = x // chunk_size, y // chunk_size
+        key = f"{cx},{cy}"
+        chunk = decoded.get(key)
+        if chunk is None:
+            raw = chunks.get(key)
+            chunk = bytearray(base64.b64decode(raw)) if raw else bytearray(chunk_size * chunk_size)
+            decoded[key] = chunk
+        chunk[(y - cy * chunk_size) * chunk_size + (x - cx * chunk_size)] = style
+
+    for key, chunk in decoded.items():
+        if any(chunk):
+            chunks[key] = base64.b64encode(bytes(chunk)).decode("ascii")
+        else:
+            chunks.pop(key, None)
+
+    return json.dumps({"chunkSize": chunk_size, "chunks": chunks}, separators=(",", ":"))
+
+
+def _apply_edge_changes(edges_json: str, changes: list[Any]) -> str:
+    edges: dict[str, Any] = json.loads(edges_json)
+    for key, value in changes:
+        if value is None:
+            edges.pop(key, None)
+        else:
+            edges[key] = value
+    return json.dumps(edges, separators=(",", ":"))
+
+
+def _validate_cell_changes(raw: Any) -> list[list[int]] | None:
+    if not isinstance(raw, list) or len(raw) > MAX_CHANGES:
+        return None
+    out: list[list[int]] = []
+    for c in raw:
+        if not (isinstance(c, list) and len(c) == 3 and all(isinstance(v, int) and not isinstance(v, bool) for v in c)):
+            return None
+        x, y, style = c
+        if abs(x) > MAX_COORD or abs(y) > MAX_COORD or not (0 <= style <= MAX_STYLE):
+            return None
+        out.append([x, y, style])
+    return out
+
+
+def _validate_edge_changes(raw: Any) -> list[Any] | None:
+    if not isinstance(raw, list) or len(raw) > MAX_CHANGES:
+        return None
+    out: list[Any] = []
+    for c in raw:
+        if not (isinstance(c, list) and len(c) == 2 and isinstance(c[0], str) and EDGE_KEY_RE.match(c[0])):
+            return None
+        value = c[1]
+        if value is not None:
+            if not isinstance(value, dict) or value.get("kind") not in EDGE_KINDS:
+                return None
+            clean: dict[str, Any] = {"kind": value["kind"]}
+            if isinstance(value.get("locked"), bool):
+                clean["locked"] = value["locked"]
+            value = clean
+        out.append([c[0], value])
+    return out
+
+
+async def _send_to_dms(pr: PlayerRoom, event: str, data: Any, skip_sid: str | None):
+    for psid, tpr in game_state.get_t(active_location=pr.active_location):
+        if psid == skip_sid or tpr.role != Role.DM:
+            continue
+        await _send_game(event, data, room=psid)
+
+
+def _parse_options(raw: str | None) -> dict[str, Any]:
+    """Shape options are stored as JSON of [key, value] pairs (client: JSON.stringify(Object.entries(options)))."""
+    try:
+        parsed = json.loads(raw or "[]")
+    except (TypeError, ValueError):
+        return {}
+    if isinstance(parsed, dict):
+        return parsed
+    if isinstance(parsed, list):
+        out: dict[str, Any] = {}
+        for item in parsed:
+            if isinstance(item, list) and len(item) == 2 and isinstance(item[0], str):
+                out[item[0]] = item[1]
+        return out
+    return {}
+
+
+def _is_generated_options(raw: str | None) -> bool:
+    tag = _parse_options(raw).get("mapBuilder")
+    return isinstance(tag, dict) and isinstance(tag.get("key"), str)
+
+
+def _is_generated_shape(shape: Shape) -> bool:
+    return _is_generated_options(shape.options)
+
+
+async def send_map_builder_data(sid: str, pr: PlayerRoom, floors: list[Floor]):
+    """Called from location loading: sends the grid of every floor that has one."""
+    is_dm = pr.role == Role.DM
+    for floor in floors:
+        grid = FloorGrid.get_or_none(FloorGrid.floor == floor)
+        if grid is None:
+            continue
+        await _send_game("MapBuilder.Set", grid.as_dict(include_draft=is_dm), room=sid)
+
+
+# ---------------------------------------------------------------- events
+
+
+@sio.on("MapBuilder.Cells.Set", namespace=GAME_NS)
+@auth.login_required(app, sio, "game")
+async def set_cells(sid: str, raw_data: Any):
+    pr: PlayerRoom = game_state.get(sid)
+    if pr.role != Role.DM:
+        logger.warning(f"{pr.player.name} attempted to paint Map Builder cells")
+        return
+
+    if not isinstance(raw_data, dict):
+        return
+    floor = _get_floor(pr, raw_data.get("floor"))
+    changes = _validate_cell_changes(raw_data.get("changes"))
+    if floor is None or changes is None:
+        logger.warning(f"{pr.player.name} sent invalid Map Builder cell data")
+        return
+
+    with db.atomic():
+        grid = _get_or_create_grid(floor)
+        grid.cells = _apply_cell_changes(grid.cells, changes)
+        grid.editing = True
+        grid.save()
+
+    await _send_to_dms(pr, "MapBuilder.Cells.Set", {"floor": floor.name, "changes": changes}, skip_sid=sid)
+
+
+@sio.on("MapBuilder.Edges.Set", namespace=GAME_NS)
+@auth.login_required(app, sio, "game")
+async def set_edges(sid: str, raw_data: Any):
+    pr: PlayerRoom = game_state.get(sid)
+    if pr.role != Role.DM:
+        logger.warning(f"{pr.player.name} attempted to change Map Builder edges")
+        return
+
+    if not isinstance(raw_data, dict):
+        return
+    floor = _get_floor(pr, raw_data.get("floor"))
+    changes = _validate_edge_changes(raw_data.get("changes"))
+    if floor is None or changes is None:
+        logger.warning(f"{pr.player.name} sent invalid Map Builder edge data")
+        return
+
+    with db.atomic():
+        grid = _get_or_create_grid(floor)
+        grid.edges = _apply_edge_changes(grid.edges, changes)
+        grid.editing = True
+        grid.save()
+
+    await _send_to_dms(pr, "MapBuilder.Edges.Set", {"floor": floor.name, "changes": changes}, skip_sid=sid)
+
+
+@sio.on("MapBuilder.Editing.Set", namespace=GAME_NS)
+@auth.login_required(app, sio, "game")
+async def set_editing(sid: str, raw_data: Any):
+    pr: PlayerRoom = game_state.get(sid)
+    if pr.role != Role.DM:
+        logger.warning(f"{pr.player.name} attempted to change Map Builder edit mode")
+        return
+
+    if not isinstance(raw_data, dict) or not isinstance(raw_data.get("editing"), bool):
+        return
+    floor = _get_floor(pr, raw_data.get("floor"))
+    if floor is None:
+        return
+
+    grid = _get_or_create_grid(floor)
+    grid.editing = raw_data["editing"]
+    grid.save()
+
+    await _send_to_dms(pr, "MapBuilder.Editing.Set", {"floor": floor.name, "editing": grid.editing}, skip_sid=sid)
+
+
+@sio.on("MapBuilder.Bake", namespace=GAME_NS)
+@auth.login_required(app, sio, "game")
+async def bake(sid: str, raw_data: Any):
+    """Publish the draft to everyone. The DM client follows this with MapBuilder.Walls.Sync."""
+    pr: PlayerRoom = game_state.get(sid)
+    if pr.role != Role.DM:
+        logger.warning(f"{pr.player.name} attempted to bake a Map Builder map")
+        return
+
+    if not isinstance(raw_data, dict):
+        return
+    floor = _get_floor(pr, raw_data.get("floor"))
+    if floor is None:
+        return
+
+    grid = _get_or_create_grid(floor)
+    grid.published_cells = grid.cells
+    grid.published_edges = grid.edges
+    grid.editing = False
+    grid.save()
+
+    data = {
+        "floor": floor.name,
+        "publishedCells": json.loads(grid.published_cells),
+        "publishedEdges": json.loads(grid.published_edges),
+    }
+    await _send_game("MapBuilder.Published", data, room=pr.active_location.get_path(), skip_sid=sid)
+
+
+@sio.on("MapBuilder.Walls.Sync", namespace=GAME_NS)
+@auth.login_required(app, sio, "game")
+async def sync_walls(sid: str, raw_data: Any):
+    """
+    Batched replacement of generated wall/door/window shapes on a floor's map layer.
+    raw_data: {"floor": str, "add": ApiShape[], "remove": uuid[]}
+    Only shapes tagged with options.mapBuilder can be removed through this event.
+    """
+    pr: PlayerRoom = game_state.get(sid)
+    if pr.role != Role.DM:
+        logger.warning(f"{pr.player.name} attempted to sync Map Builder walls")
+        return
+
+    if not isinstance(raw_data, dict):
+        return
+    floor = _get_floor(pr, raw_data.get("floor"))
+    raw_add = raw_data.get("add", [])
+    raw_remove = raw_data.get("remove", [])
+    if (
+        floor is None
+        or not isinstance(raw_add, list)
+        or not isinstance(raw_remove, list)
+        or len(raw_add) > MAX_WALL_SHAPES
+        or len(raw_remove) > MAX_WALL_SHAPES
+        or not all(isinstance(u, str) for u in raw_remove)
+    ):
+        logger.warning(f"{pr.player.name} sent invalid Map Builder wall data")
+        return
+
+    layer = Layer.get_or_none((Layer.floor == floor) & (Layer.name == "map"))
+    if layer is None:
+        logger.error(f"Map layer not found on floor {floor.name}")
+        return
+
+    try:
+        to_add = [_shape_adapter.validate_python(s) for s in raw_add]
+    except ValidationError as e:
+        logger.warning(f"{pr.player.name} sent invalid Map Builder wall shapes: {e.errors()}")
+        return
+
+    for s in to_add:
+        if not _is_generated_options(s.options):
+            logger.warning(f"{pr.player.name} tried to add a non Map Builder shape through Walls.Sync")
+            return
+
+    # Imported here to avoid a circular import (api.common.shapes imports the shape socket module)
+    from ..common.shapes import create_shape
+
+    removed: list[str] = []
+    created: list[Shape] = []
+    with db.atomic():
+        if raw_remove:
+            for shape in Shape.select().where((Shape.uuid << raw_remove) & (Shape.layer == layer)):  # type: ignore
+                if not _is_generated_shape(shape):
+                    continue
+                removed.append(str(shape.uuid))
+                shape.delete_instance(True)
+            # Re-number the remaining shapes on the layer so indices stay contiguous
+            for index, shape in enumerate(Shape.select().where(Shape.layer == layer).order_by(Shape.index)):
+                if shape.index != index:
+                    Shape.update(index=index).where(Shape.uuid == shape.uuid).execute()
+
+        for s in to_add:
+            shape = create_shape(s, layer=layer)
+            if shape is not None:
+                created.append(shape)
+
+    for room_player in pr.room.players:
+        for psid in game_state.get_sids(player=room_player.player, active_location=pr.active_location):
+            if psid == sid:
+                continue
+            await _send_game(
+                "MapBuilder.Walls.Sync",
+                {
+                    "floor": floor.name,
+                    "layer": "map",
+                    "add": [transform_shape(shape, room_player) for shape in created],
+                    "remove": removed,
+                },
+                room=psid,
+            )

@@ -29,6 +29,7 @@ from ..db.models.circular_token import CircularToken
 from ..db.models.constants import Constants
 from ..db.models.data_block import DataBlock
 from ..db.models.floor import Floor
+from ..db.models.floor_grid import FloorGrid
 from ..db.models.font_awesome import FontAwesome
 from ..db.models.group import Group
 from ..db.models.initiative import Initiative
@@ -592,6 +593,15 @@ class CampaignMigrator:
 
                 with self.to_db.bind_ctx([Floor]):
                     new_floor = Floor.create(**floor_data)
+
+                with self.from_db.bind_ctx([FloorGrid]):
+                    grid = FloorGrid.get_or_none(FloorGrid.floor == floor.id)
+                    grid_data = model_to_dict(grid, recurse=False) if grid is not None else None
+                if grid_data is not None:
+                    del grid_data["id"]
+                    grid_data["floor"] = new_floor.id
+                    with self.to_db.bind_ctx([FloorGrid]):
+                        FloorGrid.create(**grid_data)
 
                 self.migrate_layers(new_floor.id, floor.layers)
 

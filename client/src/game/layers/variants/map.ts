@@ -1,4 +1,5 @@
 import { getImageSrcFromHash } from "../../../assets/utils";
+import { drawMapBuilder } from "../../mapBuilder/render";
 import { FloorType } from "../../models/floor";
 import { floorSystem } from "../../systems/floors";
 import { positionState } from "../../systems/position/state";
@@ -43,6 +44,8 @@ export class MapLayer extends Layer {
             }
 
             super.draw(false);
+            // Map Builder floors and walls go on top of any map images on this layer
+            drawMapBuilder(this.ctx, this.floor);
             this.valid = true;
         }
     }

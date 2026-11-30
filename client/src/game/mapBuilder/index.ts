@@ -1,0 +1,229 @@
+/**
+ * Map Builder system: owns the per-floor grid state and every way it can change
+ * (local strokes, undo/redo, server events, bake, discard).
+ */
+
+import { LayerName } from "../models/floor";
+import type { MapBuilderOperation } from "../operations/model";
+import { addOperation } from "../operations/undo";
+import { floorSystem } from "../systems/floors";
+import { floorState } from "../systems/floors/state";
+import { gameState } from "../systems/game/state";
+
+import { sendBake, sendCells, sendEdges, sendEditing } from "./api";
+import type { MapBuilderPublishedData, MapBuilderSetData } from "./api";
+import { FloorGridState, edgeEquals, parseCell } from "./grid";
+import type { CellChange, EdgeChange, EdgeValue, GridLayerData } from "./grid";
+import { clearGeometryCache } from "./render";
+import { grids, mapBuilderState } from "./state";
+import { syncWallsForFloor } from "./walls";
+
+function currentFloorName(): string | undefined {
+    return floorState.currentFloor.value?.name;
+}
+
+class MapBuilderSystem {
+    // ---------------------------------------------------------------- access
+
+    getGrid(floorName: string): FloorGridState {
+        let grid = grids.get(floorName);
+        if (grid === undefined) {
+            grid = new FloorGridState();
+            grids.set(floorName, grid);
+        }
+        return grid;
+    }
+
+    peekGrid(floorName: string): FloorGridState | undefined {
+        return grids.get(floorName);
+    }
+
+    /** Which copy should be drawn for this client: the DM sees the draft while editing, everyone else the published map. */
+    getVisibleData(floorName: string): GridLayerData | undefined {
+        const grid = grids.get(floorName);
+        if (grid === undefined) return undefined;
+        if (gameState.raw.isDm && grid.editing) return grid.draft;
+        return grid.published;
+    }
+
+    reset(): void {
+        grids.clear();
+        clearGeometryCache();
+        this.refreshUi();
+    }
+
+    // ---------------------------------------------------------------- redraw / UI
+
+    invalidate(floorName: string): void {
+        const floor = floorSystem.getFloor({ name: floorName }, false);
+        if (floor === undefined) return;
+        floorSystem.getLayer(floor, LayerName.Map)?.invalidate(true);
+    }
+
+    refreshUi(): void {
+        const name = currentFloorName();
+        const grid = name === undefined ? undefined : grids.get(name);
+        mapBuilderState.editing = grid?.editing ?? false;
+        mapBuilderState.hasUnpublishedChanges = grid?.hasUnpublishedChanges ?? false;
+        mapBuilderState.cellCount = grid?.draft.cells.size ?? 0;
+    }
+
+    // ---------------------------------------------------------------- local edits
+
+    /**
+     * Apply a batch of draft changes made by the DM (one brush stroke, one edge click, ...).
+     * Only real changes are kept; they're sent to the server and recorded as one undo step.
+     */
+    applyDraftChanges(
+        floorName: string,
+        cellChanges: readonly CellChange[],
+        edgeChanges: readonly EdgeChange[],
+        options: { undo: boolean } = { undo: true },
+    ): void {
+        const grid = this.getGrid(floorName);
+        const draft = grid.draft;
+
+        const realCells: CellChange[] = [];
+        const history: MapBuilderOperation = { type: "mapbuilder", floor: floorName, cells: [], edges: [] };
+        for (const [x, y, style] of cellChanges) {
+            const before = draft.getCell(x, y);
+            if (before === style) continue;
+            realCells.push([x, y, style]);
+            history.cells.push([x, y, before, style]);
+        }
+
+        const realEdges: EdgeChange[] = [];
+        for (const [key, value] of edgeChanges) {
+            const before = draft.edges.get(key) ?? null;
+            if (edgeEquals(before, value)) continue;
+            realEdges.push([key, value]);
+            history.edges.push([key, before === null ? null : { ...before }, value === null ? null : { ...value }]);
+        }
+
+        if (realCells.length === 0 && realEdges.length === 0) return;
+
+        draft.applyCells(realCells);
+        draft.applyEdges(realEdges);
+        grid.editing = true;
+
+        sendCells({ floor: floorName, changes: realCells });
+        sendEdges({ floor: floorName, changes: realEdges });
+        if (options.undo) addOperation(history);
+
+        this.invalidate(floorName);
+        this.refreshUi();
+    }
+
+    /** Called by the undo system. */
+    applyHistory(op: MapBuilderOperation, direction: "undo" | "redo"): void {
+        const cells: CellChange[] = op.cells.map(([x, y, before, after]) => [
+            x,
+            y,
+            direction === "undo" ? before : after,
+        ]);
+        const edges: EdgeChange[] = op.edges.map(([key, before, after]) => [
+            key,
+            direction === "undo" ? before : after,
+        ]);
+        this.applyDraftChanges(op.floor, cells, edges, { undo: false });
+    }
+
+    setEditing(floorName: string, editing: boolean): void {
+        const grid = this.getGrid(floorName);
+        if (grid.editing === editing) return;
+        grid.editing = editing;
+        sendEditing({ floor: floorName, editing });
+        this.invalidate(floorName);
+        this.refreshUi();
+    }
+
+    /** Throw away the draft and go back to the published map. */
+    discardDraft(floorName: string): void {
+        const grid = this.getGrid(floorName);
+        const diff = grid.draft.diffTo(grid.published);
+        this.applyDraftChanges(floorName, diff.cells, diff.edges, { undo: true });
+        this.setEditing(floorName, false);
+    }
+
+    /** Publish the draft: everyone sees it, and the wall shapes are regenerated in one batch. */
+    async bake(floorName: string): Promise<void> {
+        const grid = this.getGrid(floorName);
+        mapBuilderState.baking = true;
+        try {
+            grid.published = grid.draft.clone();
+            grid.editing = false;
+            sendBake(floorName);
+            await syncWallsForFloor(floorName, grid.published);
+        } finally {
+            mapBuilderState.baking = false;
+            this.invalidate(floorName);
+            this.refreshUi();
+        }
+    }
+
+    // ---------------------------------------------------------------- server events
+
+    loadFromServer(data: MapBuilderSetData): void {
+        const grid = this.getGrid(data.floor);
+        grid.published.loadCells(data.publishedCells);
+        grid.published.loadEdges(data.publishedEdges);
+        if (data.cells !== undefined) {
+            grid.draft.loadCells(data.cells);
+            grid.draft.loadEdges(data.edges);
+        } else {
+            grid.draft = grid.published.clone();
+        }
+        grid.editing = data.editing;
+        this.invalidate(data.floor);
+        this.refreshUi();
+    }
+
+    /** Draft changes made by the DM in another tab. */
+    applyRemoteCells(floorName: string, changes: CellChange[]): void {
+        const grid = this.getGrid(floorName);
+        grid.draft.applyCells(changes);
+        grid.editing = true;
+        this.invalidate(floorName);
+        this.refreshUi();
+    }
+
+    applyRemoteEdges(floorName: string, changes: EdgeChange[]): void {
+        const grid = this.getGrid(floorName);
+        grid.draft.applyEdges(changes);
+        grid.editing = true;
+        this.invalidate(floorName);
+        this.refreshUi();
+    }
+
+    applyRemoteEditing(floorName: string, editing: boolean): void {
+        const grid = this.getGrid(floorName);
+        grid.editing = editing;
+        this.invalidate(floorName);
+        this.refreshUi();
+    }
+
+    applyPublished(data: MapBuilderPublishedData): void {
+        const grid = this.getGrid(data.floor);
+        grid.published.loadCells(data.publishedCells);
+        grid.published.loadEdges(data.publishedEdges);
+        // After a bake (possibly from another DM tab) the draft is identical to the published map
+        grid.draft = grid.published.clone();
+        grid.editing = false;
+        this.invalidate(data.floor);
+        this.refreshUi();
+    }
+}
+
+export const mapBuilderSystem = new MapBuilderSystem();
+
+// Small helpers used by the tool
+
+export function getDraftCell(floorName: string, x: number, y: number): number {
+    return mapBuilderSystem.peekGrid(floorName)?.draft.getCell(x, y) ?? 0;
+}
+
+export function getDraftEdge(floorName: string, key: string): EdgeValue | undefined {
+    return mapBuilderSystem.peekGrid(floorName)?.draft.edges.get(key);
+}
+
+export { parseCell };

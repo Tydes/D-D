@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+  <!-- Original icon for the Map Builder tool: an L-shaped room outline on a grid with a brush dot -->
+  <path d="M3 3h11v8h7v10H3z"/>
+  <path d="M3 12h11M9 3v18M14 11v10" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="18.5" cy="5.5" r="2.5" fill="currentColor" stroke="none"/>
+</svg>

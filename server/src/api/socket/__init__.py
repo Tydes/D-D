@@ -14,6 +14,7 @@ def load_socket_commands():
         initiative,  # noqa: F401
         location,  # noqa: F401
         logic,  # noqa: F401
+        map_builder,  # noqa: F401
         marker,  # noqa: F401
         mods,  # noqa: F401
         note,  # noqa: F401
