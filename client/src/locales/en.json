@@ -906,6 +906,32 @@
                     "players_can_switch_hint": "Players can switch to this floor themselves",
                     "stop_players_switching": "Stop players switching here",
                     "let_players_switch": "Let players switch here"
+                },
+                "dock": {
+                    "roll_dice": "Roll dice"
+                },
+                "CharacterCard": {
+                    "title": "Your character",
+                    "unnamed": "Unnamed character",
+                    "hp": "HP",
+                    "hp_hint": "Hit points (change them in the character sheet)",
+                    "temp": "temp",
+                    "ac": "AC",
+                    "ac_hint": "Armour class",
+                    "open_sheet": "Open character sheet",
+                    "switch_hint": "You control several tokens: select one to show it here"
+                },
+                "TurnOrderBar": {
+                    "title": "Turn order",
+                    "round": "Round",
+                    "round_hint": "Combat round",
+                    "now": "Now",
+                    "your_turn": "Your turn",
+                    "hidden": "Someone hidden",
+                    "previous": "Previous turn",
+                    "next": "Next turn",
+                    "end_turn": "End my turn",
+                    "open_list": "Open the full turn order"
                 }
             },
             "ui": {
