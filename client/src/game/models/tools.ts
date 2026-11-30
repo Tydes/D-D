@@ -9,6 +9,7 @@ export enum ToolName {
     Ruler = "Ruler",
     Ping = "Ping",
     Map = "Map",
+    MapBuilder = "MapBuilder",
     Light = "Light",
     Vision = "Vision",
     Spell = "Spell",

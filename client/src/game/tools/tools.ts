@@ -8,6 +8,7 @@ import { diceTool } from "./variants/dice";
 import { drawTool } from "./variants/draw";
 import { lightTool } from "./variants/light";
 import { mapTool } from "./variants/map";
+import { mapBuilderTool } from "./variants/mapBuilder";
 import { noteTool } from "./variants/note";
 import { panTool } from "./variants/pan";
 import { pingTool } from "./variants/ping";
@@ -27,6 +28,7 @@ export const toolMap: Record<ToolName, ITool> = {
     [ToolName.Ruler]: rulerTool,
     [ToolName.Ping]: pingTool,
     [ToolName.Map]: mapTool,
+    [ToolName.MapBuilder]: mapBuilderTool,
     [ToolName.Light]: lightTool,
     [ToolName.Vision]: visionTool,
     [ToolName.Spell]: spellTool,
@@ -39,6 +41,7 @@ export const toolMap: Record<ToolName, ITool> = {
 const buildTools: [ToolName, ToolFeatures][] = [
     [ToolName.Select, {}],
     [ToolName.Pan, {}],
+    [ToolName.MapBuilder, {}],
     [ToolName.Draw, {}],
     [ToolName.Ruler, {}],
     [ToolName.Map, {}],
@@ -55,7 +58,7 @@ const playTools: [ToolName, ToolFeatures][] = [
     [ToolName.Dice, {}],
 ];
 
-export const dmTools = [ToolName.Map, ToolName.Light];
+export const dmTools = [ToolName.Map, ToolName.MapBuilder, ToolName.Light];
 
 export const activeModeTools = computed(() => (activeToolMode.value === ToolMode.Build ? buildTools : playTools));
 

@@ -1,0 +1,164 @@
+/**
+ * Map Builder grid storage (client side).
+ *
+ * Each floor has a draft (what the DM is editing) and a published copy (what players see, and what the
+ * wall shapes are generated from). Cells are stored as "x,y" -> style id (1..255). Edges are
+ * "x,y,h|v" -> { kind, locked? } overrides (see outline.ts for the edge key convention).
+ *
+ * The server stores cells in 16 x 16 chunks, each chunk a base64 string of 256 bytes.
+ */
+
+import { cellKey } from "./outline";
+import type { EdgeKind, GridPoint } from "./outline";
+
+export const CHUNK_SIZE = 16;
+
+export interface EdgeValue {
+    kind: EdgeKind;
+    locked?: boolean;
+}
+
+export interface ServerCells {
+    chunkSize: number;
+    chunks: Record<string, string>;
+}
+
+export type ServerEdges = Record<string, EdgeValue>;
+
+/** [x, y, style] where style 0 means "erase" */
+export type CellChange = [number, number, number];
+/** [edge key, value] where null means "remove the override" */
+export type EdgeChange = [string, EdgeValue | null];
+
+export class GridLayerData {
+    cells = new Map<string, number>();
+    edges = new Map<string, EdgeValue>();
+    /** Bumped on every change; used to cache derived geometry. */
+    version = 0;
+
+    clone(): GridLayerData {
+        const c = new GridLayerData();
+        c.cells = new Map(this.cells);
+        c.edges = new Map(this.edges);
+        c.version = this.version + 1;
+        return c;
+    }
+
+    getCell(x: number, y: number): number {
+        return this.cells.get(cellKey(x, y)) ?? 0;
+    }
+
+    applyCells(changes: readonly CellChange[]): void {
+        for (const [x, y, style] of changes) {
+            if (style === 0) this.cells.delete(cellKey(x, y));
+            else this.cells.set(cellKey(x, y), style);
+        }
+        if (changes.length > 0) this.version++;
+    }
+
+    applyEdges(changes: readonly EdgeChange[]): void {
+        for (const [key, value] of changes) {
+            if (value === null) this.edges.delete(key);
+            else this.edges.set(key, value);
+        }
+        if (changes.length > 0) this.version++;
+    }
+
+    cellPoints(): GridPoint[] {
+        const out: GridPoint[] = [];
+        for (const key of this.cells.keys()) {
+            const comma = key.indexOf(",");
+            out.push([Number(key.slice(0, comma)), Number(key.slice(comma + 1))]);
+        }
+        return out;
+    }
+
+    edgeKinds(): Map<string, EdgeKind> {
+        const out = new Map<string, EdgeKind>();
+        for (const [key, value] of this.edges) out.set(key, value.kind);
+        return out;
+    }
+
+    // ---- server format
+
+    loadCells(data: ServerCells | undefined): void {
+        this.cells.clear();
+        if (data === undefined) return;
+        const size = data.chunkSize > 0 ? data.chunkSize : CHUNK_SIZE;
+        for (const [chunkKey, encoded] of Object.entries(data.chunks)) {
+            const [cxs, cys] = chunkKey.split(",");
+            const cx = Number(cxs);
+            const cy = Number(cys);
+            const bytes = decodeBase64(encoded);
+            for (let i = 0; i < bytes.length; i++) {
+                const style = bytes[i]!;
+                if (style === 0) continue;
+                const x = cx * size + (i % size);
+                const y = cy * size + Math.floor(i / size);
+                this.cells.set(cellKey(x, y), style);
+            }
+        }
+        this.version++;
+    }
+
+    loadEdges(data: ServerEdges | undefined): void {
+        this.edges.clear();
+        if (data !== undefined) {
+            for (const [key, value] of Object.entries(data)) this.edges.set(key, { ...value });
+        }
+        this.version++;
+    }
+
+    /** Diff from this data to `target`, as changes that turn this into target. */
+    diffTo(target: GridLayerData): { cells: CellChange[]; edges: EdgeChange[] } {
+        const cells: CellChange[] = [];
+        for (const [key, style] of target.cells) {
+            if (this.cells.get(key) !== style) cells.push([...parseCell(key), style]);
+        }
+        for (const key of this.cells.keys()) {
+            if (!target.cells.has(key)) cells.push([...parseCell(key), 0]);
+        }
+        const edges: EdgeChange[] = [];
+        for (const [key, value] of target.edges) {
+            const current = this.edges.get(key);
+            if (current === undefined || !edgeEquals(current, value)) edges.push([key, { ...value }]);
+        }
+        for (const key of this.edges.keys()) {
+            if (!target.edges.has(key)) edges.push([key, null]);
+        }
+        return { cells, edges };
+    }
+
+    equals(other: GridLayerData): boolean {
+        const d = this.diffTo(other);
+        return d.cells.length === 0 && d.edges.length === 0;
+    }
+}
+
+export class FloorGridState {
+    draft = new GridLayerData();
+    published = new GridLayerData();
+    editing = false;
+
+    get hasUnpublishedChanges(): boolean {
+        return !this.draft.equals(this.published);
+    }
+}
+
+export function parseCell(key: string): [number, number] {
+    const comma = key.indexOf(",");
+    return [Number(key.slice(0, comma)), Number(key.slice(comma + 1))];
+}
+
+export function edgeEquals(a: EdgeValue | undefined | null, b: EdgeValue | undefined | null): boolean {
+    if (a === undefined || a === null) return b === undefined || b === null;
+    if (b === undefined || b === null) return false;
+    return a.kind === b.kind && (a.locked ?? false) === (b.locked ?? false);
+}
+
+function decodeBase64(encoded: string): Uint8Array {
+    const binary = atob(encoded);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+    return out;
+}

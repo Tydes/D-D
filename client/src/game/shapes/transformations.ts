@@ -330,7 +330,7 @@ function createShapeInstanceFromCore(compact: CompactForm): IShape | undefined {
     return sh;
 }
 
-function createServerDataFromCompact(compact: CompactForm): ApiShape {
+export function createServerDataFromCompact(compact: CompactForm): ApiShape {
     const { core, id, subShape } = compact;
 
     // Create the core shape content + default values for all system related data

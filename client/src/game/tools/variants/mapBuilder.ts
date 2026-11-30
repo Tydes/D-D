@@ -1,0 +1,251 @@
+import { l2g } from "../../../core/conversions";
+import type { LocalPoint } from "../../../core/geometry";
+import { GridType } from "../../../core/grid";
+import { i18n } from "../../../i18n";
+import { mapBuilderSystem } from "../../mapBuilder";
+import { corridorCells, lineCells, rectangleCells, straightWallEdges } from "../../mapBuilder/brushes";
+import type { Cell } from "../../mapBuilder/brushes";
+import type { CellChange, EdgeChange } from "../../mapBuilder/grid";
+import { edgeKey } from "../../mapBuilder/outline";
+import { clearPreview, preview, setPreview } from "../../mapBuilder/render";
+import { mapBuilderState } from "../../mapBuilder/state";
+import type { MapBuilderMode } from "../../mapBuilder/state";
+import { CELL } from "../../mapBuilder/walls";
+import { ToolName } from "../../models/tools";
+import type { ITool, ToolFeatures, ToolPermission } from "../../models/tools";
+import { floorState } from "../../systems/floors/state";
+import { gameState } from "../../systems/game/state";
+import { locationSettingsState } from "../../systems/settings/location/state";
+import { SelectFeatures } from "../models/select";
+import { Tool } from "../tool";
+
+const DEFAULT_STYLE = 1;
+
+function cellAt(lp: LocalPoint): Cell {
+    const gp = l2g(lp);
+    return [Math.floor(gp.x / CELL), Math.floor(gp.y / CELL)];
+}
+
+/** Position in (fractional) grid units. */
+function gridPos(lp: LocalPoint): [number, number] {
+    const gp = l2g(lp);
+    return [gp.x / CELL, gp.y / CELL];
+}
+
+/** The cell edge closest to a point: the top/bottom/left/right side of the cell under the cursor. */
+function edgeAt(lp: LocalPoint): string {
+    const [fx, fy] = gridPos(lp);
+    const cx = Math.floor(fx);
+    const cy = Math.floor(fy);
+    const dx = fx - cx;
+    const dy = fy - cy;
+    const distances: [number, string][] = [
+        [dy, edgeKey(cx, cy, "h")], // top
+        [1 - dy, edgeKey(cx, cy + 1, "h")], // bottom
+        [dx, edgeKey(cx, cy, "v")], // left
+        [1 - dx, edgeKey(cx + 1, cy, "v")], // right
+    ];
+    distances.sort((a, b) => a[0] - b[0]);
+    return distances[0]![1];
+}
+
+class MapBuilderTool extends Tool implements ITool {
+    readonly toolName = ToolName.MapBuilder;
+    readonly toolTranslation = i18n.global.t("tool.MapBuilder");
+
+    state = mapBuilderState;
+
+    private strokeStart: Cell | undefined;
+    private lastCell: Cell | undefined;
+    private strokeCells = new Map<string, CellChange>();
+    private strokeEdges = new Map<string, EdgeChange>();
+    private wallStrokeErases = false;
+    private wallStart: [number, number] | undefined;
+    private wallFirstEdge: string | undefined;
+    private shiftHeld = false;
+
+    get permittedTools(): ToolPermission[] {
+        return [{ name: ToolName.Select, features: { enabled: [SelectFeatures.Context] } }];
+    }
+
+    get isSquareGrid(): boolean {
+        return locationSettingsState.raw.gridType.value === GridType.Square;
+    }
+
+    private get floorName(): string | undefined {
+        return floorState.currentFloor.value?.name;
+    }
+
+    onSelect(): Promise<void> {
+        mapBuilderSystem.refreshUi();
+        return Promise.resolve();
+    }
+
+    onDeselect(): void {
+        this.cancelStroke();
+        preview.hoverEdge = undefined;
+        this.invalidate();
+    }
+
+    setMode(mode: MapBuilderMode): void {
+        this.cancelStroke();
+        this.state.mode = mode;
+        if (mode !== "wall") preview.hoverEdge = undefined;
+        this.invalidate();
+    }
+
+    private invalidate(): void {
+        const name = this.floorName;
+        if (name !== undefined) mapBuilderSystem.invalidate(name);
+    }
+
+    private canEdit(): boolean {
+        return gameState.raw.isDm && this.isSquareGrid && this.floorName !== undefined;
+    }
+
+    private cancelStroke(): void {
+        this.strokeStart = undefined;
+        this.lastCell = undefined;
+        this.strokeCells.clear();
+        this.strokeEdges.clear();
+        this.wallStart = undefined;
+        this.wallFirstEdge = undefined;
+        this.active.value = false;
+        clearPreview();
+    }
+
+    private updatePreview(): void {
+        setPreview(this.floorName!, [...this.strokeCells.values()], [...this.strokeEdges.values()]);
+        this.invalidate();
+    }
+
+    private setStrokeCells(cells: Cell[], style: number, replace: boolean): void {
+        if (replace) this.strokeCells.clear();
+        for (const [x, y] of cells) this.strokeCells.set(`${x},${y}`, [x, y, style]);
+    }
+
+    // ------------------------------------------------------------ mouse
+
+    onDown(lp: LocalPoint, event: MouseEvent | TouchEvent | undefined): Promise<void> {
+        if (!this.canEdit()) return Promise.resolve();
+        if (event instanceof MouseEvent && event.button !== 0) return Promise.resolve();
+        this.shiftHeld = event?.shiftKey ?? false;
+
+        const floor = this.floorName!;
+        const cell = cellAt(lp);
+        this.strokeStart = cell;
+        this.lastCell = cell;
+        this.strokeCells.clear();
+        this.strokeEdges.clear();
+        this.active.value = true;
+
+        if (this.state.mode === "wall") {
+            const key = edgeAt(lp);
+            const existing = mapBuilderSystem.peekGrid(floor)?.draft.edges.get(key);
+            // Starting a stroke on an existing wall removes walls, otherwise it adds them
+            this.wallStrokeErases = existing?.kind === "wall";
+            this.wallStart = gridPos(lp);
+            this.wallFirstEdge = key;
+            this.strokeEdges.set(key, [key, this.wallStrokeErases ? null : { kind: "wall" }]);
+        } else {
+            this.applyMove(cell);
+        }
+        this.updatePreview();
+        return Promise.resolve();
+    }
+
+    onMove(lp: LocalPoint, event: MouseEvent | TouchEvent | undefined): Promise<void> {
+        if (!this.canEdit()) return Promise.resolve();
+
+        if (this.state.mode === "wall") {
+            if (this.active.value && this.wallStart !== undefined) {
+                const end = gridPos(lp);
+                const moved = Math.max(Math.abs(end[0] - this.wallStart[0]), Math.abs(end[1] - this.wallStart[1]));
+                // Small movements keep the single clicked edge; real drags draw a straight wall
+                const keys = moved < 0.5 ? [this.wallFirstEdge!] : straightWallEdges(this.wallStart, end);
+                const value = this.wallStrokeErases ? null : ({ kind: "wall" } as const);
+                this.strokeEdges.clear();
+                for (const k of keys) this.strokeEdges.set(k, [k, value]);
+                this.updatePreview();
+                return Promise.resolve();
+            }
+            const key = edgeAt(lp);
+            if (!this.active.value && preview.hoverEdge !== key) {
+                preview.hoverEdge = key;
+                this.invalidate();
+            }
+            return Promise.resolve();
+        }
+
+        if (!this.active.value || this.strokeStart === undefined) return Promise.resolve();
+        this.shiftHeld = event?.shiftKey ?? this.shiftHeld;
+        const cell = cellAt(lp);
+        if (this.lastCell !== undefined && cell[0] === this.lastCell[0] && cell[1] === this.lastCell[1]) {
+            return Promise.resolve();
+        }
+        this.applyMove(cell);
+        this.updatePreview();
+        return Promise.resolve();
+    }
+
+    private applyMove(cell: Cell): void {
+        const start = this.strokeStart!;
+        const mode = this.state.mode;
+        if (mode === "paint" || mode === "erase") {
+            const style = mode === "paint" ? DEFAULT_STYLE : 0;
+            this.setStrokeCells(lineCells(this.lastCell ?? cell, cell), style, false);
+        } else if (mode === "rect") {
+            // Shift + drag erases a rectangle
+            this.setStrokeCells(rectangleCells(start, cell), this.shiftHeld ? 0 : DEFAULT_STYLE, true);
+        } else if (mode === "corridor") {
+            this.setStrokeCells(
+                corridorCells(start, cell, this.state.corridorWidth, this.shiftHeld),
+                DEFAULT_STYLE,
+                true,
+            );
+        }
+        this.lastCell = cell;
+    }
+
+    onUp(): Promise<void> {
+        if (!this.active.value) return Promise.resolve();
+        const floor = this.floorName;
+        const cells = [...this.strokeCells.values()];
+        const edges = [...this.strokeEdges.values()];
+        this.cancelStroke();
+        if (floor !== undefined) mapBuilderSystem.applyDraftChanges(floor, cells, edges);
+        return Promise.resolve();
+    }
+
+    // ------------------------------------------------------------ keyboard
+
+    async onKeyDown(event: KeyboardEvent, features: ToolFeatures): Promise<void> {
+        const target = event.target;
+        const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+        const modifier = event.ctrlKey || event.metaKey || event.altKey;
+        if (!typing && !modifier && !event.defaultPrevented) {
+            const modes: Record<string, MapBuilderMode> = {
+                p: "paint",
+                r: "rect",
+                e: "erase",
+                w: "wall",
+                c: "corridor",
+            };
+            const mode = modes[event.key.toLowerCase()];
+            if (mode !== undefined) {
+                event.preventDefault();
+                this.setMode(mode);
+                return;
+            }
+            if (event.key === "Escape" && this.active.value) {
+                event.preventDefault();
+                this.cancelStroke();
+                this.invalidate();
+                return;
+            }
+        }
+        await super.onKeyDown(event, features);
+    }
+}
+
+export const mapBuilderTool = new MapBuilderTool();

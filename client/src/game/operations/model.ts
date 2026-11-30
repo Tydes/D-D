@@ -6,6 +6,7 @@ import type { CompactForm } from "../shapes/transformations";
 export type Operation =
     | FloorMoveOperation
     | LayerMoveOperation
+    | MapBuilderOperation
     | MovementOperation
     | ResizeOperation
     | RotationOperation
@@ -83,4 +84,18 @@ interface ShapeAddOperation {
     shapes: CompactForm[];
     floor: string;
     layerName: LayerName;
+}
+
+// MAP BUILDER
+export interface MapBuilderOperation {
+    type: "mapbuilder";
+    floor: string;
+    /** [x, y, style before, style after] (0 = empty) */
+    cells: [number, number, number, number][];
+    /** [edge key, value before, value after] (null = no override) */
+    edges: [
+        string,
+        { kind: "wall" | "door" | "window"; locked?: boolean } | null,
+        { kind: "wall" | "door" | "window"; locked?: boolean } | null,
+    ][];
 }
