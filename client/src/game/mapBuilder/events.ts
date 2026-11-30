@@ -8,6 +8,7 @@ import type {
     MapBuilderSetData,
     MapBuilderWallsSyncData,
 } from "./api";
+import type { FloorSettings } from "./grid";
 import { handlePickLockResult } from "./pickLock";
 import type { PickLockResult } from "./pickLock";
 import { handleWallsSync } from "./walls";
@@ -39,3 +40,9 @@ socket.on("MapBuilder.Door.Unlocked", (data: { floor: string; key: string }) =>
 );
 
 socket.on("MapBuilder.PickLock.Result", (data: PickLockResult) => handlePickLockResult(data));
+
+socket.on("MapBuilder.Explored.Reset", (data: { floor: string }) => mapBuilderSystem.applyExploredReset(data.floor));
+
+socket.on("MapBuilder.Settings.Set", (data: { floor: string; settings: FloorSettings }) =>
+    mapBuilderSystem.setSettings(data.floor, data.settings, false),
+);

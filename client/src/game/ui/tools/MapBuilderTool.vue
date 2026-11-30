@@ -4,7 +4,8 @@ import { useI18n } from "vue-i18n";
 
 import { GridType } from "../../../core/grid";
 import { mapBuilderSystem } from "../../mapBuilder";
-import type { CellChange } from "../../mapBuilder/grid";
+import { DEFAULT_SUN } from "../../mapBuilder/grid";
+import type { CellChange, SunSettings } from "../../mapBuilder/grid";
 import type { LightPreset, MapBuilderMode } from "../../mapBuilder/state";
 import { ToolName } from "../../models/tools";
 import { floorState } from "../../systems/floors/state";
@@ -51,8 +52,34 @@ const lineOfSight = computed({
 });
 const daylight = computed({
     get: () => locationSettingsState.reactive.ambientLight.value,
-    set: (v: boolean) => locationSettingsSystem.setAmbientLight(v, locationSettingsState.raw.activeLocation, true),
+    set: (v: boolean) => {
+        locationSettingsSystem.setAmbientLight(v, locationSettingsState.raw.activeLocation, true);
+        if (floorName.value !== undefined) mapBuilderSystem.invalidate(floorName.value); // sun shadows
+    },
 });
+
+// Sun shadows are stored per floor. state.settingsVersion makes this re-read after changes.
+const sun = computed<SunSettings>(() => {
+    void state.settingsVersion;
+    const name = floorName.value;
+    return { ...DEFAULT_SUN, ...(name === undefined ? {} : mapBuilderSystem.peekGrid(name)?.settings.sun) };
+});
+
+function updateSun(change: Partial<SunSettings>): void {
+    if (floorName.value === undefined) return;
+    mapBuilderSystem.setSettings(floorName.value, { sun: { ...sun.value, ...change } });
+}
+
+const shadowArrow = computed(() => {
+    const arrows = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"];
+    return arrows[Math.round(sun.value.angle / 45) % 8];
+});
+
+function resetExplored(): void {
+    if (floorName.value === undefined) return;
+    if (!window.confirm(t("game.ui.tools.MapBuilderTool.reset_explored_confirm"))) return;
+    mapBuilderSystem.resetExplored(floorName.value);
+}
 
 function setLockDc(event: Event): void {
     const value = Number.parseInt((event.target as HTMLInputElement).value, 10);
@@ -162,6 +189,45 @@ function fillTest(): void {
                     <input v-model="daylight" type="checkbox" :disabled="!darkness" />
                     <span>{{ t("game.ui.tools.MapBuilderTool.daylight") }}</span>
                 </label>
+                <label class="mb-toggle" :class="{ 'mb-disabled': !darkness || !daylight }">
+                    <input
+                        type="checkbox"
+                        :checked="sun.enabled"
+                        :disabled="!darkness || !daylight"
+                        @change="updateSun({ enabled: ($event.target as HTMLInputElement).checked })"
+                    />
+                    <span>{{ t("game.ui.tools.MapBuilderTool.sun_shadows") }}</span>
+                </label>
+                <template v-if="sun.enabled && darkness && daylight">
+                    <div class="mb-row mb-slider">
+                        <span>{{ t("game.ui.tools.MapBuilderTool.shadow_direction") }} {{ shadowArrow }}</span>
+                        <input
+                            type="range"
+                            min="0"
+                            max="359"
+                            step="5"
+                            :value="sun.angle"
+                            @change="updateSun({ angle: Number(($event.target as HTMLInputElement).value) })"
+                        />
+                    </div>
+                    <div class="mb-row mb-slider">
+                        <span>{{ t("game.ui.tools.MapBuilderTool.shadow_length") }}</span>
+                        <input
+                            type="range"
+                            min="0.5"
+                            max="4"
+                            step="0.25"
+                            :value="sun.length"
+                            @change="updateSun({ length: Number(($event.target as HTMLInputElement).value) })"
+                        />
+                    </div>
+                </template>
+                <div class="mb-row">
+                    <button class="mb-small" @click="resetExplored">
+                        <font-awesome-icon icon="rotate-left" />
+                        {{ t("game.ui.tools.MapBuilderTool.reset_explored") }}
+                    </button>
+                </div>
             </template>
 
             <div class="mb-hint">{{ t(`game.ui.tools.MapBuilderTool.${state.mode}_hint`) }}</div>
@@ -297,6 +363,19 @@ button {
 
 .mb-disabled {
     opacity: 0.5;
+}
+
+.mb-slider {
+    font-size: 0.9em;
+
+    span {
+        min-width: 8.5rem;
+    }
+
+    input {
+        width: auto !important;
+        flex: 1;
+    }
 }
 
 .mb-hint {

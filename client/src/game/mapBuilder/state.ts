@@ -17,6 +17,8 @@ export const mapBuilderState = reactive({
     lightPreset: "torch" as LightPreset,
     /** True while the Map Builder tool is selected (used to draw editing helpers like light markers). */
     toolActive: false,
+    /** Bumped when floor settings change, so the toolbar re-reads them. */
+    settingsVersion: 0,
     /** Mirrors of the current floor's grid state, refreshed by mapBuilderSystem.refreshUi(). */
     editing: false,
     hasUnpublishedChanges: false,

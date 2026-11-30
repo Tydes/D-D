@@ -378,6 +378,7 @@ async def clone_location(sid: str, raw_data: Any):
                 published_cells=prev_grid.published_cells,
                 published_edges=prev_grid.published_edges,
                 editing=prev_grid.editing,
+                settings=prev_grid.settings,
             )
         for prev_layer in prev_floor.layers:
             new_layer = new_floor.layers.where(Layer.name == prev_layer.name).get()

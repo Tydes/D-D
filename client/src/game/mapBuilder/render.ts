@@ -11,9 +11,11 @@ import { LayerName } from "../models/floor";
 import { floorSystem } from "../systems/floors";
 import { gameState } from "../systems/game/state";
 import { positionState } from "../systems/position/state";
+import { locationSettingsState } from "../systems/settings/location/state";
 
 import { parseCell } from "./grid";
-import type { GridLayerData } from "./grid";
+import { DEFAULT_SUN } from "./grid";
+import type { GridLayerData, SunSettings } from "./grid";
 import type { CellChange, EdgeChange } from "./grid";
 import { traceOutline } from "./outline";
 import type { EdgeSegment, WallPolyline } from "./outline";
@@ -31,6 +33,7 @@ const DOOR_FILL = "#8a5a2b";
 const DOOR_OPEN_FILL = "rgba(138, 90, 43, 0.55)";
 const WINDOW_FILL = "#bfe3f2";
 const LOCK_COLOUR = "#d4a017";
+const SHADOW_COLOUR = "rgba(20, 25, 40, 0.28)";
 
 interface Geometry {
     version: number;
@@ -264,6 +267,49 @@ function drawWindow(ctx: CanvasRenderingContext2D, seg: EdgeSegment): void {
     ctx.stroke();
 }
 
+/**
+ * Sun shadows (visual only): every wall segment is swept along the shadow direction. Each quad is wound
+ * the same way so one non-zero fill gives the union without darker overlaps. Drawn before the floors,
+ * so shadows only land outside (buildings have roofs).
+ */
+function drawSunShadows(ctx: CanvasRenderingContext2D, geometry: Geometry, sun: SunSettings): void {
+    const rad = (sun.angle * Math.PI) / 180;
+    const dx = Math.cos(rad) * sun.length * CELL;
+    const dy = Math.sin(rad) * sun.length * CELL;
+    ctx.fillStyle = SHADOW_COLOUR;
+    ctx.beginPath();
+    const quad = (ax: number, ay: number, bx: number, by: number): void => {
+        const pts: [number, number][] = [
+            [ax, ay],
+            [bx, by],
+            [bx + dx, by + dy],
+            [ax + dx, ay + dy],
+        ];
+        // Signed area: keep every quad clockwise
+        let area = 0;
+        for (let i = 0; i < 4; i++) {
+            const [x1, y1] = pts[i]!;
+            const [x2, y2] = pts[(i + 1) % 4]!;
+            area += x1 * y2 - x2 * y1;
+        }
+        if (area < 0) pts.reverse();
+        ctx.moveTo(pts[0]![0], pts[0]![1]);
+        for (let i = 1; i < 4; i++) ctx.lineTo(pts[i]![0], pts[i]![1]);
+        ctx.closePath();
+    };
+    const segments = (pts: [number, number][], closed: boolean): void => {
+        const n = pts.length;
+        for (let i = 0; i < n - (closed ? 0 : 1); i++) {
+            const a = pts[i]!;
+            const b = pts[(i + 1) % n]!;
+            quad(a[0] * CELL, a[1] * CELL, b[0] * CELL, b[1] * CELL);
+        }
+    };
+    for (const wall of geometry.walls) segments(wall.points, wall.closed);
+    for (const seg of [...geometry.doors, ...geometry.windows]) segments(seg.points, false);
+    ctx.fill("nonzero");
+}
+
 /** Called from MapLayer.draw for every floor. */
 export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId): void {
     const floor = floorSystem.getFloor({ id: floorId });
@@ -282,6 +328,10 @@ export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId):
 
     ctx.save();
     ctx.transform(zoom, 0, 0, zoom, panX * zoom, panY * zoom);
+
+    // Sun shadows, only in daylight
+    const sun = grid.settings.sun ?? DEFAULT_SUN;
+    if (sun.enabled && locationSettingsState.raw.ambientLight.value) drawSunShadows(ctx, geometry, sun);
 
     // Floors
     ctx.fillStyle = FLOOR_COLOUR;

@@ -4,6 +4,7 @@ import type { SyncMode } from "../../../core/models/types";
 import { FOG_COLOUR } from "../../colour";
 import { getShape } from "../../id";
 import type { IShape } from "../../interfaces/shape";
+import { drawExploredMemory, sampleExplored } from "../../mapBuilder/explored";
 import { LayerName } from "../../models/floor";
 import { polygon2path } from "../../rendering/basic";
 import { accessState } from "../../systems/access/state";
@@ -274,6 +275,9 @@ export class FowLightingLayer extends FowLayer {
                 this.ctx.globalCompositeOperation = "source-out";
                 this.ctx.fillStyle = FOG_COLOUR;
                 this.ctx.fillRect(0, 0, this.width, this.height);
+                // Map Builder explored memory: record what the player sees now, then paint remembered rooms into the fog
+                sampleExplored(this.ctx, this.floor);
+                drawExploredMemory(this.ctx, this.floor);
             }
 
             super.draw(false);

@@ -178,7 +178,11 @@ async def send_map_builder_data(sid: str, pr: PlayerRoom, floors: list[Floor]):
         grid = FloorGrid.get_or_none(FloorGrid.floor == floor)
         if grid is None:
             continue
-        await _send_game("MapBuilder.Set", grid.as_dict(include_draft=is_dm), room=sid)
+        await _send_game(
+            "MapBuilder.Set",
+            grid.as_dict(include_draft=is_dm, player_name=None if is_dm else pr.player.name),
+            room=sid,
+        )
 
 
 # ---------------------------------------------------------------- events
@@ -455,3 +459,114 @@ async def pick_lock(sid: str, raw_data: Any):
     for psid, tpr in game_state.get_t(active_location=pr.active_location):
         if tpr.role == Role.DM and psid != sid:
             await _send_game("MapBuilder.PickLock.Result", {**result, "dc": dc}, room=psid)
+
+
+# ---------------------------------------------------------------- explored memory
+
+
+def _validate_points(raw: Any) -> list[list[int]] | None:
+    if not isinstance(raw, list) or len(raw) > MAX_CHANGES:
+        return None
+    out: list[list[int]] = []
+    for c in raw:
+        if not (isinstance(c, list) and len(c) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in c)):
+            return None
+        if abs(c[0]) > MAX_COORD or abs(c[1]) > MAX_COORD:
+            return None
+        out.append([c[0], c[1], 1])
+    return out
+
+
+@sio.on("MapBuilder.Explored.Add", namespace=GAME_NS)
+@auth.login_required(app, sio, "game")
+async def add_explored(sid: str, raw_data: Any):
+    """A player's client reports squares it has now seen. Stored per player."""
+    pr: PlayerRoom = game_state.get(sid)
+    if pr.role == Role.DM or not isinstance(raw_data, dict):
+        return
+    floor = _get_floor(pr, raw_data.get("floor"))
+    changes = _validate_points(raw_data.get("cells"))
+    if floor is None or changes is None or len(changes) == 0:
+        return
+    with db.atomic():
+        grid = FloorGrid.get_or_none(FloorGrid.floor == floor)
+        if grid is None:
+            return
+        explored: dict[str, str | dict[str, Any]] = json.loads(grid.explored or "{}")
+        current = explored.get(pr.player.name)
+        current_json = json.dumps(current) if isinstance(current, dict) else '{"chunkSize": 16, "chunks": {}}'
+        explored[pr.player.name] = json.loads(_apply_cell_changes(current_json, changes))
+        grid.explored = json.dumps(explored, separators=(",", ":"))
+        grid.save()
+
+
+@sio.on("MapBuilder.Explored.Reset", namespace=GAME_NS)
+@auth.login_required(app, sio, "game")
+async def reset_explored(sid: str, raw_data: Any):
+    """DM: forget what every player has explored on a floor."""
+    pr: PlayerRoom = game_state.get(sid)
+    if pr.role != Role.DM:
+        logger.warning(f"{pr.player.name} attempted to reset explored memory")
+        return
+    if not isinstance(raw_data, dict):
+        return
+    floor = _get_floor(pr, raw_data.get("floor"))
+    if floor is None:
+        return
+    grid = FloorGrid.get_or_none(FloorGrid.floor == floor)
+    if grid is None:
+        return
+    grid.explored = "{}"
+    grid.save()
+    await _send_game("MapBuilder.Explored.Reset", {"floor": floor.name}, room=pr.active_location.get_path())
+
+
+# ---------------------------------------------------------------- floor settings (sun shadows)
+
+
+def _validate_settings(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    out: dict[str, Any] = {}
+    sun = raw.get("sun")
+    if sun is not None:
+        if not isinstance(sun, dict):
+            return None
+        enabled = sun.get("enabled", False)
+        angle = sun.get("angle", 135)
+        length = sun.get("length", 1.5)
+        if not isinstance(enabled, bool) or not isinstance(angle, (int, float)) or not isinstance(length, (int, float)):
+            return None
+        out["sun"] = {
+            "enabled": enabled,
+            "angle": int(angle) % 360,
+            "length": round(max(0.25, min(6.0, float(length))), 2),
+        }
+    return out
+
+
+@sio.on("MapBuilder.Settings.Set", namespace=GAME_NS)
+@auth.login_required(app, sio, "game")
+async def set_settings(sid: str, raw_data: Any):
+    pr: PlayerRoom = game_state.get(sid)
+    if pr.role != Role.DM:
+        logger.warning(f"{pr.player.name} attempted to change Map Builder settings")
+        return
+    if not isinstance(raw_data, dict):
+        return
+    floor = _get_floor(pr, raw_data.get("floor"))
+    settings = _validate_settings(raw_data.get("settings"))
+    if floor is None or settings is None:
+        return
+    with db.atomic():
+        grid = _get_or_create_grid(floor)
+        current = json.loads(grid.settings or "{}")
+        current.update(settings)
+        grid.settings = json.dumps(current, separators=(",", ":"))
+        grid.save()
+    await _send_game(
+        "MapBuilder.Settings.Set",
+        {"floor": floor.name, "settings": current},
+        room=pr.active_location.get_path(),
+        skip_sid=sid,
+    )

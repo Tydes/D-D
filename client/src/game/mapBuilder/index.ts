@@ -10,10 +10,10 @@ import { floorSystem } from "../systems/floors";
 import { floorState } from "../systems/floors/state";
 import { gameState } from "../systems/game/state";
 
-import { sendBake, sendCells, sendEdges, sendEditing } from "./api";
+import { sendBake, sendCells, sendEdges, sendEditing, sendExplored, sendExploredReset, sendSettings } from "./api";
 import type { MapBuilderPublishedData, MapBuilderSetData } from "./api";
-import { FloorGridState, edgeEquals, parseCell } from "./grid";
-import type { CellChange, EdgeChange, EdgeValue, GridLayerData } from "./grid";
+import { FloorGridState, GridLayerData, edgeEquals, parseCell } from "./grid";
+import type { CellChange, EdgeChange, EdgeValue, FloorSettings } from "./grid";
 import { clearGeometryCache } from "./render";
 import { grids, mapBuilderState } from "./state";
 import { syncWallsForFloor } from "./walls";
@@ -174,7 +174,61 @@ class MapBuilderSystem {
             grid.draft = grid.published.clone();
         }
         grid.editing = data.editing;
+        grid.settings = data.settings ?? {};
+        mapBuilderState.settingsVersion++;
+        if (data.explored !== undefined) {
+            grid.explored = GridLayerData.cellKeysFrom(data.explored);
+            grid.exploredVersion++;
+        }
         this.invalidate(data.floor);
+        this.refreshUi();
+    }
+
+    // ---------------------------------------------------------------- explored memory (players)
+
+    private pendingExplored = new Map<string, [number, number][]>();
+    private exploredTimer: number | undefined;
+
+    /** Record newly seen squares; they're sent to the server in small batches. */
+    addExplored(floorName: string, cells: [number, number][]): void {
+        if (cells.length === 0) return;
+        const grid = this.getGrid(floorName);
+        for (const [x, y] of cells) grid.explored.add(`${x},${y}`);
+        grid.exploredVersion++;
+        const pending = this.pendingExplored.get(floorName) ?? [];
+        pending.push(...cells);
+        this.pendingExplored.set(floorName, pending);
+        if (this.exploredTimer === undefined) {
+            this.exploredTimer = window.setTimeout(() => {
+                this.exploredTimer = undefined;
+                for (const [floor, list] of this.pendingExplored) sendExplored(floor, list);
+                this.pendingExplored.clear();
+            }, 1500);
+        }
+    }
+
+    /** DM: make every player forget what they've explored on this floor. */
+    resetExplored(floorName: string): void {
+        sendExploredReset(floorName);
+    }
+
+    applyExploredReset(floorName: string): void {
+        const grid = this.getGrid(floorName);
+        grid.explored.clear();
+        grid.exploredVersion++;
+        this.pendingExplored.delete(floorName);
+        const floor = floorSystem.getFloor({ name: floorName });
+        if (floor !== undefined) floorSystem.invalidateLight(floor.id);
+    }
+
+    // ---------------------------------------------------------------- floor settings
+
+    setSettings(floorName: string, settings: FloorSettings, sync = true): void {
+        const grid = this.getGrid(floorName);
+        grid.settings = { ...grid.settings, ...settings };
+        mapBuilderState.settingsVersion++;
+        if (sync) sendSettings(floorName, settings);
+        this.invalidate(floorName);
         this.refreshUi();
     }
 

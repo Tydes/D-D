@@ -103,6 +103,13 @@ export class GridLayerData {
         this.version++;
     }
 
+    /** Keys of all non-empty cells in server format data (used for explored memory). */
+    static cellKeysFrom(data: ServerCells | undefined): Set<string> {
+        const tmp = new GridLayerData();
+        tmp.loadCells(data);
+        return new Set(tmp.cells.keys());
+    }
+
     loadEdges(data: ServerEdges | undefined): void {
         this.edges.clear();
         if (data !== undefined) {
@@ -137,10 +144,28 @@ export class GridLayerData {
     }
 }
 
+export interface SunSettings {
+    enabled: boolean;
+    /** Direction the shadows point, in degrees (0 = right, 90 = down). */
+    angle: number;
+    /** Shadow length in squares. */
+    length: number;
+}
+
+export interface FloorSettings {
+    sun?: SunSettings;
+}
+
+export const DEFAULT_SUN: SunSettings = { enabled: false, angle: 135, length: 1.5 };
+
 export class FloorGridState {
     draft = new GridLayerData();
     published = new GridLayerData();
     editing = false;
+    /** Squares this player has seen ("x,y"). Only kept for players. */
+    explored = new Set<string>();
+    exploredVersion = 0;
+    settings: FloorSettings = {};
 
     get hasUnpublishedChanges(): boolean {
         return !this.draft.equals(this.published);
