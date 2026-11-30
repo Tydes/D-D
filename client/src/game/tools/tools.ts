@@ -38,15 +38,20 @@ export const toolMap: Record<ToolName, ITool> = {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
 (window as any).toolMap = toolMap;
 
+// The DM always gets the full set; players (and the DM's "View as player") get the play set.
+// Order matters: the tool rail shows them in this order, split into groups.
 const buildTools: [ToolName, ToolFeatures][] = [
     [ToolName.Select, {}],
     [ToolName.Pan, {}],
     [ToolName.MapBuilder, {}],
     [ToolName.Draw, {}],
-    [ToolName.Ruler, {}],
     [ToolName.Map, {}],
     [ToolName.Light, {}],
     [ToolName.Vision, {}],
+    [ToolName.Ruler, {}],
+    [ToolName.Spell, {}],
+    [ToolName.Ping, {}],
+    [ToolName.Dice, {}],
 ];
 const playTools: [ToolName, ToolFeatures][] = [
     [ToolName.Select, { disabled: [SelectFeatures.Resize, SelectFeatures.Rotate, SelectFeatures.PolygonEdit] }],
@@ -69,6 +74,23 @@ watch(activeTool, async (newTool, oldTool) => {
 
 export function getActiveTool(): ITool {
     return toolMap[activeTool.value];
+}
+
+/** Tool groups for the rail: a divider is drawn between groups. */
+export const toolGroups: ToolName[][] = [
+    [ToolName.Select, ToolName.Pan],
+    [ToolName.MapBuilder, ToolName.Draw, ToolName.Map, ToolName.Light, ToolName.Vision],
+    [ToolName.Ruler, ToolName.Spell, ToolName.Ping, ToolName.Dice],
+];
+
+/**
+ * There is no Build/Play switch any more: the DM edits, players play.
+ * Called whenever the DM/fake-player state changes.
+ */
+export function setToolModeForRole(isDm: boolean): void {
+    const mode = isDm ? ToolMode.Build : ToolMode.Play;
+    if (activeToolMode.value === mode) return;
+    toggleActiveMode();
 }
 
 export function toggleActiveMode(): void {

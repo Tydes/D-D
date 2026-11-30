@@ -25,7 +25,7 @@ import { locationSettingsState } from "../../systems/settings/location/state";
 import { playerSettingsState } from "../../systems/settings/players/state";
 import { uiSystem } from "../../systems/ui";
 import { moveFloor } from "../../temp";
-import { toggleActiveMode, toolMap } from "../../tools/tools";
+import { toolMap } from "../../tools/tools";
 
 export async function onKeyDown(event: KeyboardEvent): Promise<void> {
     let eventConsumed = true;
@@ -195,8 +195,6 @@ export async function onKeyDown(event: KeyboardEvent): Promise<void> {
             targetFloor = maxLength - targetFloor;
 
             changeFloor(event, targetFloor);
-        } else if (event.key === "Tab") {
-            toggleActiveMode();
         } else if (event.key === "n") {
             toggleNoteManager();
         } else if (event.key === "c") {

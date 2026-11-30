@@ -160,7 +160,7 @@ const activeLocation = toRef(locationSettingsState.reactive, "activeLocation");
 </script>
 
 <template>
-    <div v-if="gameState.reactive.isDm" id="location-bar">
+    <div v-if="gameState.reactive.isDm" id="location-bar" :class="{ closed: !active }">
         <div id="location-actions">
             <div id="create-location" :title="t('game.ui.menu.LocationBar.add_new_location')" @click="createLocation">
                 +
@@ -253,6 +253,11 @@ const activeLocation = toRef(locationSettingsState.reactive, "activeLocation");
     border-bottom: solid 1px rgb(var(--secondary));
     background-color: var(--primaryBG);
     pointer-events: auto;
+
+    // Collapsed under the top bar: hide the border so no stray line shows
+    &.closed {
+        border-bottom: none;
+    }
 }
 
 #location-actions {

@@ -641,6 +641,9 @@
                     "range": "Range (radius)"
                 },
                 "tools": {
+                    "rail_label": "Tools",
+                    "undo": "Undo (Ctrl+Z)",
+                    "redo": "Redo (Ctrl+Shift+Z)",
                     "change_mode": "Change mode",
                     "FP": "FP",
                     "INI": "INI",
@@ -838,6 +841,33 @@
                     "rotate_left": "Rotate left (Shift+R)",
                     "rotate_right": "Rotate right (R)",
                     "rotation": "Rotation: {deg}°"
+                }
+            },
+            "shell": {
+                "TopBar": {
+                    "menu": "Menu",
+                    "locations": "Locations",
+                    "where": "Where you are",
+                    "settings": "Settings",
+                    "editing": "Editing: players see the last published map",
+                    "editing_unpublished": "Editing: you have changes players can't see yet",
+                    "editing_hint": "Your Map Builder changes are a draft until you bake and publish them.",
+                    "bake": "Bake & publish",
+                    "baking": "Publishing…",
+                    "view_as_player": "View as player",
+                    "view_as_player_hint": "See the map exactly as your players do",
+                    "viewing_as_player": "Viewing as a player",
+                    "back_to_dm": "Back to DM view",
+                    "invite": "Invite",
+                    "invite_hint": "Copy the invite link for new players",
+                    "invite_copied": "Invite link copied. Send it to your players.",
+                    "invite_manual": "Copy this invite link:"
+                },
+                "ZoomControl": {
+                    "zoom": "Zoom",
+                    "zoom_in": "Zoom in",
+                    "zoom_out": "Zoom out",
+                    "back_to_map": "Back to the map"
                 }
             },
             "ui": {

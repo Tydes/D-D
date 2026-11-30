@@ -203,32 +203,29 @@ function annotate(note: DeepReadonly<ClientNote>): void {
 
 <style scoped lang="scss">
 #selection-menu {
-    position: absolute;
+    position: relative;
     pointer-events: auto;
     display: flex;
     flex-direction: column;
-    top: 75px;
-    right: 0;
-    opacity: 0.5;
-    border-top-left-radius: 5px;
-    border-bottom-left-radius: 5px;
-    border-right: none;
+    min-width: 12rem;
+    opacity: 0.85;
+    border: solid 1px var(--pa-border);
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
     overflow: hidden;
+    color: var(--pa-text);
+    color-scheme: var(--pa-color-scheme);
 
     &:hover {
         opacity: 1;
         z-index: 10;
-
-        > div:first-child {
-            background-color: #82c8a0;
-        }
     }
 
     > div:first-child {
         display: flex;
         flex-direction: column;
         padding: 10px 35px 10px 10px;
-        background-color: #eee;
+        background-color: var(--pa-panel);
 
         #selection-lock-button {
             position: absolute;
@@ -255,7 +252,7 @@ function annotate(note: DeepReadonly<ClientNote>): void {
 
                 &:hover {
                     cursor: pointer;
-                    background-color: rgba(20, 20, 20, 0.2);
+                    background-color: var(--pa-selected);
                 }
             }
 
@@ -284,7 +281,8 @@ function annotate(note: DeepReadonly<ClientNote>): void {
     }
 
     .info-notes {
-        background-color: bisque;
+        background-color: var(--pa-panel-2);
+        border-top: solid 1px var(--pa-border);
         padding: 0.5rem;
         display: flex;
         flex-direction: column;
