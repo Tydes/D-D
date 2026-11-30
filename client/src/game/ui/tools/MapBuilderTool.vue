@@ -28,6 +28,8 @@ const modes: { value: MapBuilderMode; icon: string; key: string }[] = [
     { value: "corridor", icon: "route", key: "C" },
     { value: "erase", icon: "eraser", key: "E" },
     { value: "wall", icon: "grip-lines", key: "W" },
+    { value: "door", icon: "door-open", key: "D" },
+    { value: "window", icon: "window-maximize", key: "G" },
 ];
 
 function bake(): void {

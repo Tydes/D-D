@@ -3,7 +3,13 @@ import type { LocalPoint } from "../../../core/geometry";
 import { GridType } from "../../../core/grid";
 import { i18n } from "../../../i18n";
 import { mapBuilderSystem } from "../../mapBuilder";
-import { corridorCells, lineCells, rectangleCells, straightWallEdges } from "../../mapBuilder/brushes";
+import {
+    clickEdgeFeature,
+    corridorCells,
+    lineCells,
+    rectangleCells,
+    straightWallEdges,
+} from "../../mapBuilder/brushes";
 import type { Cell } from "../../mapBuilder/brushes";
 import type { CellChange, EdgeChange } from "../../mapBuilder/grid";
 import { edgeKey } from "../../mapBuilder/outline";
@@ -72,6 +78,11 @@ class MapBuilderTool extends Tool implements ITool {
         return locationSettingsState.raw.gridType.value === GridType.Square;
     }
 
+    /** Modes that work on cell edges rather than cells. */
+    get usesEdges(): boolean {
+        return this.state.mode === "wall" || this.state.mode === "door" || this.state.mode === "window";
+    }
+
     private get floorName(): string | undefined {
         return floorState.currentFloor.value?.name;
     }
@@ -90,7 +101,7 @@ class MapBuilderTool extends Tool implements ITool {
     setMode(mode: MapBuilderMode): void {
         this.cancelStroke();
         this.state.mode = mode;
-        if (mode !== "wall") preview.hoverEdge = undefined;
+        if (!this.usesEdges) preview.hoverEdge = undefined;
         this.invalidate();
     }
 
@@ -132,6 +143,22 @@ class MapBuilderTool extends Tool implements ITool {
         this.shiftHeld = event?.shiftKey ?? false;
 
         const floor = this.floorName!;
+
+        if (this.state.mode === "door" || this.state.mode === "window") {
+            // Doors and windows are single clicks on an edge
+            const key = edgeAt(lp);
+            const draft = mapBuilderSystem.getGrid(floor).draft;
+            const next = clickEdgeFeature(
+                key,
+                this.state.mode,
+                draft.edges.get(key),
+                (x, y) => draft.getCell(x, y) !== 0,
+                this.shiftHeld,
+            );
+            if (next !== undefined) mapBuilderSystem.applyDraftChanges(floor, [], [[key, next]]);
+            return Promise.resolve();
+        }
+
         const cell = cellAt(lp);
         this.strokeStart = cell;
         this.lastCell = cell;
@@ -157,7 +184,7 @@ class MapBuilderTool extends Tool implements ITool {
     onMove(lp: LocalPoint, event: MouseEvent | TouchEvent | undefined): Promise<void> {
         if (!this.canEdit()) return Promise.resolve();
 
-        if (this.state.mode === "wall") {
+        if (this.usesEdges) {
             if (this.active.value && this.wallStart !== undefined) {
                 const end = gridPos(lp);
                 const moved = Math.max(Math.abs(end[0] - this.wallStart[0]), Math.abs(end[1] - this.wallStart[1]));
@@ -230,6 +257,8 @@ class MapBuilderTool extends Tool implements ITool {
                 e: "erase",
                 w: "wall",
                 c: "corridor",
+                d: "door",
+                g: "window",
             };
             const mode = modes[event.key.toLowerCase()];
             if (mode !== undefined) {

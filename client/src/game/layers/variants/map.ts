@@ -1,9 +1,12 @@
 import { getImageSrcFromHash } from "../../../assets/utils";
+import type { SyncMode } from "../../../core/models/types";
+import type { IShape } from "../../interfaces/shape";
 import { drawMapBuilder } from "../../mapBuilder/render";
 import { FloorType } from "../../models/floor";
 import { floorSystem } from "../../systems/floors";
 import { positionState } from "../../systems/position/state";
 import { locationSettingsState } from "../../systems/settings/location/state";
+import { visionState } from "../../vision/state";
 import { getPattern } from "../floor";
 
 import { Layer } from "./layer";
@@ -11,6 +14,24 @@ import { Layer } from "./layer";
 const patternImages: Record<string, HTMLImageElement> = {};
 
 export class MapLayer extends Layer {
+    // Ambient-light barriers (e.g. Map Builder windows) can live on the map layer too.
+    // Same registration as the lighting layer: enter/exit cover layer changes, removeShape covers deletion.
+    enterLayer(shape: IShape): void {
+        if (shape.options.ambientBarrier ?? false) visionState.addAmbientBarrier(shape.id, this.floor);
+    }
+
+    exitLayer(shape: IShape): void {
+        if (shape.options.ambientBarrier ?? false) visionState.removeAmbientBarrier(shape.id, this.floor);
+    }
+
+    removeShape(shape: IShape, options: { sync: SyncMode; recalculate: boolean; dropShapeId: boolean }): boolean {
+        const removed = super.removeShape(shape, options);
+        if (removed && (shape.options.ambientBarrier ?? false)) {
+            visionState.removeAmbientBarrier(shape.id, this.floor);
+        }
+        return removed;
+    }
+
     draw(_doClear?: boolean): void {
         if (!this.valid) {
             this.clear();
