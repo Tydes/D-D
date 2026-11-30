@@ -19,7 +19,8 @@ import { toggleNoteManager } from "../../systems/notes/ui";
 import { playerState } from "../../systems/players/state";
 import { getProperties } from "../../systems/properties/state";
 import { uiSystem } from "../../systems/ui";
-import { uiState } from "../../systems/ui/state";
+import { ClientSettingCategory } from "../settings/client/categories";
+import { DmSettingCategory } from "../settings/dm/categories";
 
 import Characters from "./Characters.vue";
 
@@ -76,8 +77,15 @@ function jumpToClient(client: ClientId): void {
     setCenterPosition(location);
 }
 
-const openDmSettings = (): void => uiSystem.showDmSettings(!uiState.raw.showDmSettings);
-const openClientSettings = (): void => uiSystem.showClientSettings(!uiState.raw.showClientSettings);
+// Both open the one Settings window, on the room settings or on My display
+const openDmSettings = (): void => {
+    uiSystem.setClientTab(DmSettingCategory.Admin);
+    uiSystem.showDmSettings(true);
+};
+const openClientSettings = (): void => {
+    uiSystem.setClientTab(ClientSettingCategory.Appearance);
+    uiSystem.showClientSettings(true);
+};
 </script>
 
 <template>

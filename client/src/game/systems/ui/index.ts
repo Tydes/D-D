@@ -2,6 +2,7 @@ import { registerSystem } from "../../../core/systems";
 import type { System } from "../../../core/systems/models";
 import type { FloorId } from "../../models/floor";
 import type { ClientSettingCategory } from "../../ui/settings/client/categories";
+import type { DmSettingCategory } from "../../ui/settings/dm/categories";
 
 import { uiState } from "./state";
 
@@ -18,7 +19,7 @@ class UiSystem implements System {
         $.showClientSettings = show;
     }
 
-    setClientTab(tab: ClientSettingCategory): void {
+    setClientTab(tab: ClientSettingCategory | DmSettingCategory): void {
         $.clientSettingsTab = tab;
     }
 

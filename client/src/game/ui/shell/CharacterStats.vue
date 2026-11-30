@@ -7,7 +7,7 @@ import type { LocalId } from "../../../core/id";
 import { getCharacterService, numberOf } from "./characterSheet";
 
 // Mounted only once the SRD character service exists, because useCharacter must run during setup
-const props = defineProps<{ shape: LocalId }>();
+const props = defineProps<{ shape: LocalId; compact?: boolean }>();
 
 const { t } = useI18n();
 
@@ -24,7 +24,7 @@ const hpLevel = computed(() => (hpPercent.value > 50 ? "ok" : hpPercent.value > 
 </script>
 
 <template>
-    <div v-if="character" class="cs-stats">
+    <div v-if="character" class="cs-stats" :class="{ 'cs-compact': compact }">
         <div class="cs-hp" :title="t('game.ui.shell.CharacterCard.hp_hint')">
             <div class="cs-hp-text">
                 <span class="cs-label">{{ t("game.ui.shell.CharacterCard.hp") }}</span>
@@ -112,6 +112,36 @@ const hpLevel = computed(() => (hpPercent.value > 50 ? "ok" : hpPercent.value > 
 
     &.cs-critical {
         background-color: #e5574a;
+    }
+}
+
+.cs-compact {
+    gap: 6px;
+
+    .cs-hp {
+        gap: 3px;
+    }
+
+    .cs-value {
+        font-size: 13px;
+    }
+
+    .cs-max {
+        font-size: 11px;
+    }
+
+    .cs-bar {
+        height: 4px;
+    }
+
+    .cs-ac {
+        min-width: 34px;
+        padding: 2px 4px;
+        border-radius: 6px 6px 10px 10px;
+
+        .cs-value {
+            font-size: 13px;
+        }
     }
 }
 

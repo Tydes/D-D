@@ -24,17 +24,16 @@ import CompendiumPanel from "./compendium/CompendiumPanel.vue";
 import DiceResults from "./dice/DiceResults.vue";
 import Initiative from "./initiative/Initiative.vue";
 import NoteManager from "./notes/NoteManager.vue";
-import ClientSettings from "./settings/client/ClientSettings.vue";
-import DmSettings from "./settings/dm/DmSettings.vue";
 import FloorSettings from "./settings/FloorSettings.vue";
 import LocationSettings from "./settings/location/LocationSettings.vue";
+import SettingsHub from "./settings/SettingsHub.vue";
 import ShapeSettings from "./settings/shape/ShapeSettings.vue";
 
 // Modal Conditions + Listing
 
 const fixedModals = [
-    ClientSettings,
-    { component: DmSettings, condition: gameState.isDmOrFake },
+    // Client and DM settings live in one window
+    SettingsHub,
     { component: FloorSettings, condition: gameState.isDmOrFake },
     Initiative,
     { component: LocationSettings, condition: gameState.isDmOrFake },

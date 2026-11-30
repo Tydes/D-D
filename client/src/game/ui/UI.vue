@@ -26,6 +26,7 @@ import ModalStack from "./ModalStack.vue";
 import SelectionInfo from "./SelectionInfo.vue";
 import CharacterCard from "./shell/CharacterCard.vue";
 import LayersPanel from "./shell/LayersPanel.vue";
+import PartyCard from "./shell/PartyCard.vue";
 import ShellIcon from "./shell/ShellIcon.vue";
 import TopBar from "./shell/TopBar.vue";
 import TurnOrderBar from "./shell/TurnOrderBar.vue";
@@ -161,6 +162,7 @@ function toggleMenu(): void {
             </div>
             <!-- Bottom left: the player's character card, chat and dice -->
             <div id="chat-dock">
+                <PartyCard />
                 <CharacterCard />
                 <div class="chat-row">
                     <Chat v-if="roomState.reactive.enableChat" />

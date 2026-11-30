@@ -66,6 +66,8 @@ export interface CharacterSummary {
 }
 
 interface CharacterServiceLike {
+    // Stored values without creating anything on the token; undefined when it has no character (or isn't loaded yet)
+    read?(shape: LocalId): unknown;
     useCharacter(shape: MaybeRefOrGetter<LocalId | null | undefined>): Readonly<Ref<CharacterSummary | undefined>>;
 }
 
