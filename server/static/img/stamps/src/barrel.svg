@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Map Builder stamp: original art for this project -->
+<circle cx="64" cy="64" r="50" fill="#8b5a2b" stroke="#2b2015" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="64" cy="64" r="40" fill="none" stroke="#4a4a4a" stroke-width="5"/>
+<circle cx="64" cy="64" r="28" fill="#a36d38" stroke="#6e4825" stroke-width="3"/>
+<path d="M44 64 H84 M64 44 V84" stroke="#6e4825" stroke-width="3"/>
+</svg>

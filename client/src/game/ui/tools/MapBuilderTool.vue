@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { assetState } from "../../../assets/state";
+import { getImageSrcFromHash } from "../../../assets/utils";
 import { GridType } from "../../../core/grid";
 import { mapBuilderSystem } from "../../mapBuilder";
 import { DEFAULT_SUN, DEFAULT_WALLS } from "../../mapBuilder/grid";
 import type { CellChange, SunSettings, WallSettings } from "../../mapBuilder/grid";
+import { builtInPropSrc, loadCustomStamps, prefabThumbnail, saveCustomStamps } from "../../mapBuilder/stampPlacement";
+import { PREFABS, PROPS } from "../../mapBuilder/stamps";
+import type { CustomStamp } from "../../mapBuilder/stamps";
 import type { LightPreset, MapBuilderMode } from "../../mapBuilder/state";
+import type { StampSelection } from "../../mapBuilder/state";
 import { BACKGROUND_STYLES, FLOOR_STYLES, WALL_STYLES, swatch } from "../../mapBuilder/textures";
 import type { BackgroundStyle, WallWidth } from "../../mapBuilder/textures";
 import { ToolName } from "../../models/tools";
@@ -39,7 +45,53 @@ const modes: { value: MapBuilderMode; icon: string; key: string }[] = [
     { value: "window", icon: "window-maximize", key: "G" },
     { value: "light", icon: "lightbulb", key: "L" },
     { value: "style", icon: "palette", key: "S" },
+    { value: "stamp", icon: "stamp", key: "T" },
 ];
+
+// ---- Stamp panel
+
+type StampTab = "room" | "building" | "prop" | "custom";
+const stampTab = ref<StampTab>("room");
+const stampTabs: StampTab[] = ["room", "building", "prop", "custom"];
+const newStampW = ref(1);
+const newStampH = ref(1);
+const newStampBlocks = ref(false);
+
+onMounted(() => {
+    state.customStamps = loadCustomStamps();
+});
+
+function selectStamp(selection: StampSelection): void {
+    state.stamp = selection;
+    mapBuilderTool.updateStampGhost();
+}
+
+function clampStampSize(v: number): number {
+    return Math.min(10, Math.max(1, Math.round(v) || 1));
+}
+
+async function addCustomStamp(): Promise<void> {
+    const assetId = await pickAsset();
+    if (assetId === null) return;
+    const info = assetState.raw.entryIdMap.get(assetId);
+    if (info?.asset === null || info?.asset === undefined) return;
+    const stamp: CustomStamp = {
+        name: info.name,
+        assetId: info.asset.id,
+        fileHash: info.asset.fileHash,
+        w: clampStampSize(newStampW.value),
+        h: clampStampSize(newStampH.value),
+        blocks: newStampBlocks.value,
+    };
+    state.customStamps = [...state.customStamps.filter((s) => s.fileHash !== stamp.fileHash), stamp];
+    saveCustomStamps(state.customStamps);
+    selectStamp({ kind: "custom", id: stamp.fileHash });
+}
+
+function removeCustomStamp(hash: string): void {
+    state.customStamps = state.customStamps.filter((s) => s.fileHash !== hash);
+    saveCustomStamps(state.customStamps);
+}
 
 // ---- Style panel: background and walls (stored per floor, applied straight away)
 
@@ -227,6 +279,122 @@ function fillTest(): void {
                     <span>{{ t(`game.ui.tools.MapBuilderTool.floor_${style}`) }}</span>
                 </button>
             </div>
+
+            <template v-if="state.mode === 'stamp'">
+                <div class="mb-row">
+                    <button
+                        v-for="tab of stampTabs"
+                        :key="tab"
+                        class="mb-small"
+                        :class="{ 'mb-mode-active': stampTab === tab }"
+                        @click="stampTab = tab"
+                    >
+                        {{ t(`game.ui.tools.MapBuilderTool.stamps_${tab}`) }}
+                    </button>
+                </div>
+                <div class="mb-row mb-swatches mb-stamps">
+                    <template v-if="stampTab === 'room' || stampTab === 'building'">
+                        <button
+                            v-for="prefab of PREFABS.filter((p) => p.kind === stampTab)"
+                            :key="prefab.id"
+                            class="mb-swatch"
+                            :class="{
+                                'mb-swatch-active': state.stamp.kind === stampTab && state.stamp.id === prefab.id,
+                            }"
+                            @click="selectStamp({ kind: stampTab, id: prefab.id })"
+                        >
+                            <img :src="prefabThumbnail(prefab.id)" alt="" />
+                            <span>{{ t(`game.ui.tools.MapBuilderTool.stamp_${prefab.id}`) }}</span>
+                        </button>
+                    </template>
+                    <template v-else-if="stampTab === 'prop'">
+                        <button
+                            v-for="prop of PROPS"
+                            :key="prop.id"
+                            class="mb-swatch"
+                            :class="{ 'mb-swatch-active': state.stamp.kind === 'prop' && state.stamp.id === prop.id }"
+                            @click="selectStamp({ kind: 'prop', id: prop.id })"
+                        >
+                            <img :src="builtInPropSrc(prop.id)" alt="" class="mb-prop-img" />
+                            <span>{{ t(`game.ui.tools.MapBuilderTool.prop_${prop.id}`) }}</span>
+                        </button>
+                    </template>
+                    <template v-else>
+                        <div v-for="stamp of state.customStamps" :key="stamp.fileHash" class="mb-custom">
+                            <button
+                                class="mb-swatch"
+                                :class="{
+                                    'mb-swatch-active':
+                                        state.stamp.kind === 'custom' && state.stamp.id === stamp.fileHash,
+                                }"
+                                :title="`${stamp.name} (${stamp.w}×${stamp.h})`"
+                                @click="selectStamp({ kind: 'custom', id: stamp.fileHash })"
+                            >
+                                <img :src="getImageSrcFromHash(stamp.fileHash)" alt="" class="mb-prop-img" />
+                                <span>{{ stamp.name }}</span>
+                            </button>
+                            <button
+                                class="mb-remove"
+                                :title="t('game.ui.tools.MapBuilderTool.stamp_remove')"
+                                @click="removeCustomStamp(stamp.fileHash)"
+                            >
+                                ×
+                            </button>
+                        </div>
+                    </template>
+                </div>
+                <template v-if="stampTab === 'custom'">
+                    <div class="mb-row mb-new-stamp">
+                        <span>{{ t("game.ui.tools.MapBuilderTool.stamp_size") }}</span>
+                        <input
+                            v-model.number="newStampW"
+                            type="number"
+                            min="1"
+                            max="10"
+                            class="mb-number"
+                            @keydown.stop
+                        />
+                        ×
+                        <input
+                            v-model.number="newStampH"
+                            type="number"
+                            min="1"
+                            max="10"
+                            class="mb-number"
+                            @keydown.stop
+                        />
+                        <label class="mb-toggle">
+                            <input v-model="newStampBlocks" type="checkbox" />
+                            <span>{{ t("game.ui.tools.MapBuilderTool.stamp_blocks") }}</span>
+                        </label>
+                    </div>
+                    <div class="mb-row">
+                        <button class="mb-small" @click="addCustomStamp">
+                            <font-awesome-icon icon="image" />
+                            {{ t("game.ui.tools.MapBuilderTool.stamp_add") }}
+                        </button>
+                    </div>
+                </template>
+                <div class="mb-row">
+                    <button
+                        class="mb-small"
+                        :title="t('game.ui.tools.MapBuilderTool.rotate_left')"
+                        @click="mapBuilderTool.rotateStamp(-1)"
+                    >
+                        <font-awesome-icon icon="rotate-left" />
+                    </button>
+                    <button
+                        class="mb-small"
+                        :title="t('game.ui.tools.MapBuilderTool.rotate_right')"
+                        @click="mapBuilderTool.rotateStamp(1)"
+                    >
+                        <font-awesome-icon icon="rotate-right" />
+                    </button>
+                    <span class="mb-hint">{{
+                        t("game.ui.tools.MapBuilderTool.rotation", { deg: state.stampRotation * 90 })
+                    }}</span>
+                </div>
+            </template>
 
             <template v-if="state.mode === 'style'">
                 <div class="mb-heading">{{ t("game.ui.tools.MapBuilderTool.background") }}</div>
@@ -544,6 +712,35 @@ button {
     border-width: 2px;
     border-color: #4a9a6c;
     background-color: #e7f5ec;
+}
+
+.mb-stamps {
+    max-height: 15rem;
+    overflow-y: auto;
+}
+
+.mb-prop-img {
+    object-fit: contain;
+    background-color: #efe8da;
+}
+
+.mb-custom {
+    position: relative;
+
+    .mb-remove {
+        position: absolute;
+        top: -0.3rem;
+        right: -0.3rem;
+        padding: 0 0.35rem;
+        border-radius: 50%;
+        font-size: 0.8em;
+        line-height: 1.2;
+    }
+}
+
+.mb-new-stamp {
+    flex-wrap: wrap;
+    font-size: 0.9em;
 }
 
 .mb-colour {

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Map Builder stamp: original art for this project -->
+<circle cx="64" cy="64" r="46" fill="#7a7468" stroke="#2b2015" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="64" cy="64" r="32" fill="#3a3530"/>
+<path d="M40 76 L88 52 M40 52 L88 76" stroke="#6b4a2a" stroke-width="9" stroke-linecap="round"/>
+<path d="M64 36 Q78 56 70 66 Q84 64 78 82 Q64 92 52 82 Q44 68 58 62 Q52 50 64 36 Z" fill="#f08a24" stroke="#c0501a" stroke-width="3"/>
+<path d="M64 56 Q70 66 66 72 Q72 74 68 82 Q60 86 56 80 Q54 72 62 68 Z" fill="#ffd34d"/>
+</svg>

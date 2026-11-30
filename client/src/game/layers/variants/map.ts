@@ -66,9 +66,10 @@ export class MapLayer extends Layer {
 
             // Map Builder procedural background (parchment, grass, ...) goes under everything on this layer
             drawMapBuilderBackground(this.ctx, this.floor, this.width, this.height);
+            // Map Builder floors go under this layer's shapes (props, images); walls, doors and windows go on top
+            drawMapBuilder(this.ctx, this.floor, "floors");
             super.draw(false);
-            // Map Builder floors and walls go on top of any map images on this layer
-            drawMapBuilder(this.ctx, this.floor);
+            drawMapBuilder(this.ctx, this.floor, "overlay");
             this.valid = true;
         }
     }

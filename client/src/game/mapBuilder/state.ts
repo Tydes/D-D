@@ -1,9 +1,26 @@
 import { reactive } from "vue";
 
 import type { FloorGridState } from "./grid";
+import type { CustomStamp } from "./stamps";
 import type { FloorStyle } from "./textures";
 
-export type MapBuilderMode = "paint" | "rect" | "erase" | "wall" | "corridor" | "door" | "window" | "light" | "style";
+export type MapBuilderMode =
+    | "paint"
+    | "rect"
+    | "erase"
+    | "wall"
+    | "corridor"
+    | "door"
+    | "window"
+    | "light"
+    | "style"
+    | "stamp";
+
+export interface StampSelection {
+    kind: "room" | "building" | "prop" | "custom";
+    /** Prefab/prop id, or the file hash of a custom stamp */
+    id: string;
+}
 export type LightPreset = "torch" | "lantern" | "candle";
 
 /** Non-reactive storage: these maps can hold thousands of cells, so keep them out of Vue's reactivity. */
@@ -18,6 +35,10 @@ export const mapBuilderState = reactive({
     lightPreset: "torch" as LightPreset,
     /** Floor style used by Paint, Rectangle and Corridor */
     floorStyle: "plain" as FloorStyle,
+    /** Stamp palette */
+    stamp: { kind: "room", id: "square-room" } as StampSelection,
+    stampRotation: 0,
+    customStamps: [] as CustomStamp[],
     /** True while the Map Builder tool is selected (used to draw editing helpers like light markers). */
     toolActive: false,
     /** Bumped when floor settings change, so the toolbar re-reads them. */
