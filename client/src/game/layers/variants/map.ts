@@ -1,7 +1,7 @@
 import { getImageSrcFromHash } from "../../../assets/utils";
 import type { SyncMode } from "../../../core/models/types";
 import type { IShape } from "../../interfaces/shape";
-import { drawMapBuilder } from "../../mapBuilder/render";
+import { drawMapBuilder, drawMapBuilderBackground } from "../../mapBuilder/render";
 import { FloorType } from "../../models/floor";
 import { floorSystem } from "../../systems/floors";
 import { positionState } from "../../systems/position/state";
@@ -64,6 +64,8 @@ export class MapLayer extends Layer {
                 }
             }
 
+            // Map Builder procedural background (parchment, grass, ...) goes under everything on this layer
+            drawMapBuilderBackground(this.ctx, this.floor, this.width, this.height);
             super.draw(false);
             // Map Builder floors and walls go on top of any map images on this layer
             drawMapBuilder(this.ctx, this.floor);

@@ -18,6 +18,7 @@ import { edgeKey } from "../../mapBuilder/outline";
 import { clearPreview, preview, setPreview } from "../../mapBuilder/render";
 import { mapBuilderState } from "../../mapBuilder/state";
 import type { LightPreset, MapBuilderMode } from "../../mapBuilder/state";
+import { styleIdOf } from "../../mapBuilder/textures";
 import { CELL } from "../../mapBuilder/walls";
 import { ToolName } from "../../models/tools";
 import type { ITool, ToolFeatures, ToolPermission } from "../../models/tools";
@@ -29,8 +30,6 @@ import { SelectFeatures } from "../models/select";
 import { Tool } from "../tool";
 
 import { LightMode, lightTool } from "./light";
-
-const DEFAULT_STYLE = 1;
 
 /** Light presets: radii are in the location's distance unit (feet by default), like the Light tool. */
 export const LIGHT_PRESETS: Record<
@@ -132,7 +131,16 @@ class MapBuilderTool extends Tool implements ITool {
         return gameState.raw.isDm && this.isSquareGrid && this.floorName !== undefined;
     }
 
+    /**
+     * If the mouse is released over the toolbar (or anywhere off the map), the canvas never gets the
+     * mouseup, and the stroke would be lost. A one-off window listener finishes it instead.
+     */
+    private readonly windowMouseUp = (): void => {
+        if (this.active.value) void this.onUp();
+    };
+
     private cancelStroke(): void {
+        window.removeEventListener("mouseup", this.windowMouseUp);
         this.strokeStart = undefined;
         this.lastCell = undefined;
         this.strokeCells.clear();
@@ -161,6 +169,8 @@ class MapBuilderTool extends Tool implements ITool {
         this.shiftHeld = event?.shiftKey ?? false;
 
         const floor = this.floorName!;
+
+        if (this.state.mode === "style") return Promise.resolve(); // the Style panel is all buttons
 
         if (this.state.mode === "light") {
             // Click an existing light to remove it, otherwise place the chosen preset in the middle of the square
@@ -200,6 +210,7 @@ class MapBuilderTool extends Tool implements ITool {
         this.strokeCells.clear();
         this.strokeEdges.clear();
         this.active.value = true;
+        window.addEventListener("mouseup", this.windowMouseUp, { once: true });
 
         if (this.state.mode === "wall") {
             const key = edgeAt(lp);
@@ -254,15 +265,19 @@ class MapBuilderTool extends Tool implements ITool {
         const start = this.strokeStart!;
         const mode = this.state.mode;
         if (mode === "paint" || mode === "erase") {
-            const style = mode === "paint" ? DEFAULT_STYLE : 0;
+            const style = mode === "paint" ? styleIdOf(this.state.floorStyle) : 0;
             this.setStrokeCells(lineCells(this.lastCell ?? cell, cell), style, false);
         } else if (mode === "rect") {
             // Shift + drag erases a rectangle
-            this.setStrokeCells(rectangleCells(start, cell), this.shiftHeld ? 0 : DEFAULT_STYLE, true);
+            this.setStrokeCells(
+                rectangleCells(start, cell),
+                this.shiftHeld ? 0 : styleIdOf(this.state.floorStyle),
+                true,
+            );
         } else if (mode === "corridor") {
             this.setStrokeCells(
                 corridorCells(start, cell, this.state.corridorWidth, this.shiftHeld),
-                DEFAULT_STYLE,
+                styleIdOf(this.state.floorStyle),
                 true,
             );
         }
@@ -295,6 +310,7 @@ class MapBuilderTool extends Tool implements ITool {
                 d: "door",
                 g: "window",
                 l: "light",
+                s: "style",
             };
             const mode = modes[event.key.toLowerCase()];
             if (mode !== undefined) {

@@ -2,12 +2,17 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { assetState } from "../../../assets/state";
 import { GridType } from "../../../core/grid";
 import { mapBuilderSystem } from "../../mapBuilder";
-import { DEFAULT_SUN } from "../../mapBuilder/grid";
-import type { CellChange, SunSettings } from "../../mapBuilder/grid";
+import { DEFAULT_SUN, DEFAULT_WALLS } from "../../mapBuilder/grid";
+import type { CellChange, SunSettings, WallSettings } from "../../mapBuilder/grid";
 import type { LightPreset, MapBuilderMode } from "../../mapBuilder/state";
+import { BACKGROUND_STYLES, FLOOR_STYLES, WALL_STYLES, swatch } from "../../mapBuilder/textures";
+import type { BackgroundStyle, WallWidth } from "../../mapBuilder/textures";
 import { ToolName } from "../../models/tools";
+import { pickAsset } from "../../systems/assets/ui";
+import { floorSystem } from "../../systems/floors";
 import { floorState } from "../../systems/floors/state";
 import { gameSystem } from "../../systems/game";
 import { locationSettingsSystem } from "../../systems/settings/location";
@@ -33,7 +38,66 @@ const modes: { value: MapBuilderMode; icon: string; key: string }[] = [
     { value: "door", icon: "door-open", key: "D" },
     { value: "window", icon: "window-maximize", key: "G" },
     { value: "light", icon: "lightbulb", key: "L" },
+    { value: "style", icon: "palette", key: "S" },
 ];
+
+// ---- Style panel: background and walls (stored per floor, applied straight away)
+
+const floorSettings = computed(() => {
+    void state.settingsVersion;
+    const name = floorName.value;
+    return name === undefined ? undefined : mapBuilderSystem.peekGrid(name)?.settings;
+});
+const background = computed<BackgroundStyle>(() => floorSettings.value?.background ?? "none");
+const walls = computed<WallSettings>(() => ({ ...DEFAULT_WALLS, ...floorSettings.value?.walls }));
+
+function setBackground(style: BackgroundStyle): void {
+    if (floorName.value === undefined) return;
+    mapBuilderSystem.setSettings(floorName.value, { background: style });
+}
+
+function hexToRgb(hex: string): string {
+    const n = Number.parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, 1)`;
+}
+
+/** Plain colour and uploaded images use the floor's normal background setting. */
+function setBackgroundColour(event: Event): void {
+    const floor = floorState.currentFloor.value;
+    if (floor === undefined) return;
+    setBackground("none");
+    floorSystem.setFloorBackground({ id: floor.id }, hexToRgb((event.target as HTMLInputElement).value), true);
+}
+
+async function setBackgroundImage(): Promise<void> {
+    const floor = floorState.currentFloor.value;
+    if (floor === undefined) return;
+    const fileHash = await pickImageHash();
+    if (fileHash === undefined) return;
+    setBackground("none");
+    floorSystem.setFloorBackground({ id: floor.id }, `pattern(${fileHash},0,0,1,1)`, true);
+}
+
+function setWalls(change: Partial<WallSettings>): void {
+    if (floorName.value === undefined) return;
+    mapBuilderSystem.setSettings(floorName.value, { walls: { ...walls.value, ...change } });
+}
+
+async function setWallImage(): Promise<void> {
+    const fileHash = await pickImageHash();
+    if (fileHash === undefined) return;
+    setWalls({ style: "image", image: fileHash, width: walls.value.width === "thin" ? "medium" : walls.value.width });
+}
+
+async function pickImageHash(): Promise<string | undefined> {
+    const assetId = await pickAsset();
+    if (assetId === null) return undefined;
+    const info = assetState.raw.entryIdMap.get(assetId);
+    return info?.asset?.fileHash ?? undefined;
+}
+
+const wallWidths: WallWidth[] = ["thin", "medium", "thick"];
+const paintModes = new Set<MapBuilderMode>(["paint", "rect", "corridor"]);
 
 const presets: { value: LightPreset; icon: string }[] = [
     { value: "candle", icon: "fire" },
@@ -149,6 +213,85 @@ function fillTest(): void {
                     {{ w }}
                 </button>
             </div>
+
+            <div v-if="paintModes.has(state.mode)" class="mb-row mb-swatches">
+                <button
+                    v-for="style of FLOOR_STYLES"
+                    :key="style"
+                    class="mb-swatch"
+                    :class="{ 'mb-swatch-active': state.floorStyle === style }"
+                    :title="t(`game.ui.tools.MapBuilderTool.floor_${style}`)"
+                    @click="state.floorStyle = style"
+                >
+                    <img :src="swatch('floor', style)" alt="" />
+                    <span>{{ t(`game.ui.tools.MapBuilderTool.floor_${style}`) }}</span>
+                </button>
+            </div>
+
+            <template v-if="state.mode === 'style'">
+                <div class="mb-heading">{{ t("game.ui.tools.MapBuilderTool.background") }}</div>
+                <div class="mb-row mb-swatches">
+                    <button
+                        v-for="style of BACKGROUND_STYLES"
+                        :key="style"
+                        class="mb-swatch"
+                        :class="{ 'mb-swatch-active': background === style }"
+                        @click="setBackground(style)"
+                    >
+                        <img :src="swatch('background', style)" alt="" />
+                        <span>{{ t(`game.ui.tools.MapBuilderTool.bg_${style}`) }}</span>
+                    </button>
+                </div>
+                <div class="mb-row">
+                    <label class="mb-colour">
+                        <span>{{ t("game.ui.tools.MapBuilderTool.bg_colour") }}</span>
+                        <input type="color" value="#ffffff" @change="setBackgroundColour" />
+                    </label>
+                    <button class="mb-small" @click="setBackgroundImage">
+                        <font-awesome-icon icon="image" />
+                        {{ t("game.ui.tools.MapBuilderTool.bg_image") }}
+                    </button>
+                </div>
+
+                <div class="mb-heading">{{ t("game.ui.tools.MapBuilderTool.walls") }}</div>
+                <div class="mb-row mb-swatches">
+                    <button
+                        v-for="style of WALL_STYLES.filter((s) => s !== 'image')"
+                        :key="style"
+                        class="mb-swatch"
+                        :class="{ 'mb-swatch-active': walls.style === style }"
+                        @click="
+                            setWalls({
+                                style,
+                                width: style !== 'plain' && walls.width === 'thin' ? 'medium' : walls.width,
+                            })
+                        "
+                    >
+                        <img :src="swatch('wall', style)" alt="" />
+                        <span>{{ t(`game.ui.tools.MapBuilderTool.wall_${style}`) }}</span>
+                    </button>
+                    <button
+                        class="mb-swatch"
+                        :class="{ 'mb-swatch-active': walls.style === 'image' }"
+                        @click="setWallImage"
+                    >
+                        <font-awesome-icon icon="image" class="mb-swatch-icon" />
+                        <span>{{ t("game.ui.tools.MapBuilderTool.wall_image") }}</span>
+                    </button>
+                </div>
+                <div class="mb-row">
+                    <span>{{ t("game.ui.tools.MapBuilderTool.wall_width") }}</span>
+                    <button
+                        v-for="w of wallWidths"
+                        :key="w"
+                        class="mb-small"
+                        :class="{ 'mb-mode-active': walls.width === w }"
+                        @click="setWalls({ width: w })"
+                    >
+                        {{ t(`game.ui.tools.MapBuilderTool.width_${w}`) }}
+                    </button>
+                </div>
+            </template>
 
             <div v-if="state.mode === 'door'" class="mb-row">
                 <label for="mb-lock-dc">{{ t("game.ui.tools.MapBuilderTool.lock_dc") }}</label>
@@ -363,6 +506,57 @@ button {
 
 .mb-disabled {
     opacity: 0.5;
+}
+
+.mb-heading {
+    font-weight: bold;
+    font-size: 0.9em;
+    margin-top: 0.2rem;
+}
+
+.mb-swatches {
+    flex-wrap: wrap;
+}
+
+.mb-swatch {
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.2rem;
+    width: 4.2rem;
+    font-size: 0.75em;
+
+    img {
+        width: 2.4rem;
+        height: 2.4rem;
+        border-radius: 4px;
+        border: solid 1px #ccc;
+    }
+
+    .mb-swatch-icon {
+        width: 2.4rem;
+        height: 2.4rem;
+        padding: 0.4rem;
+        box-sizing: border-box;
+    }
+}
+
+.mb-swatch-active {
+    border-width: 2px;
+    border-color: #4a9a6c;
+    background-color: #e7f5ec;
+}
+
+.mb-colour {
+    display: flex !important;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.9em;
+
+    input {
+        width: 2.4rem !important;
+        height: 1.6rem;
+        padding: 0;
+    }
 }
 
 .mb-slider {

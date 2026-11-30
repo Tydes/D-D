@@ -6,6 +6,7 @@
  * is a few hundred canvas calls even for a 100 x 100 map, and only happens when the map layer redraws.
  */
 
+import { getImageSrcFromHash } from "../../assets/utils";
 import type { FloorId } from "../models/floor";
 import { LayerName } from "../models/floor";
 import { floorSystem } from "../systems/floors";
@@ -14,16 +15,16 @@ import { positionState } from "../systems/position/state";
 import { locationSettingsState } from "../systems/settings/location/state";
 
 import { parseCell } from "./grid";
-import { DEFAULT_SUN } from "./grid";
-import type { GridLayerData, SunSettings } from "./grid";
+import { DEFAULT_SUN, DEFAULT_WALLS } from "./grid";
+import type { GridLayerData, SunSettings, WallSettings } from "./grid";
 import type { CellChange, EdgeChange } from "./grid";
 import { traceOutline } from "./outline";
 import type { EdgeSegment, WallPolyline } from "./outline";
 import { grids, mapBuilderState } from "./state";
+import { WALL_WIDTHS, backgroundPattern, floorPattern, floorStyleOf, wallPattern } from "./textures";
 import { CELL, getDoorStates } from "./walls";
 
 // Phase 1 uses one plain style; Phase 4 adds selectable floor and wall styles.
-const FLOOR_COLOUR = "#d8cfbd";
 const WALL_COLOUR = "#2b2420";
 const WALL_WIDTH = 0.14; // in cells
 const ADD_PREVIEW = "rgba(70, 160, 90, 0.45)";
@@ -37,7 +38,8 @@ const SHADOW_COLOUR = "rgba(20, 25, 40, 0.28)";
 
 interface Geometry {
     version: number;
-    runs: [number, number, number][]; // x, y, length
+    runs: [number, number, number][]; // x, y, length (all styles; used for previews and shadows)
+    runsByStyle: Map<number, [number, number, number][]>;
     walls: WallPolyline[];
     doors: EdgeSegment[];
     windows: EdgeSegment[];
@@ -99,32 +101,55 @@ function getEffectivePreview(base: GridLayerData): GridLayerData {
 // ---------------------------------------------------------------- geometry
 
 function buildGeometry(data: GridLayerData): Geometry {
-    const rows = new Map<number, number[]>();
-    for (const key of data.cells.keys()) {
+    // Group cells by row and style, then merge horizontal neighbours with the same style into runs
+    const rows = new Map<string, number[]>();
+    for (const [key, style] of data.cells) {
         const [x, y] = parseCell(key);
-        const row = rows.get(y);
-        if (row === undefined) rows.set(y, [x]);
+        const rowKey = `${style}|${y}`;
+        const row = rows.get(rowKey);
+        if (row === undefined) rows.set(rowKey, [x]);
         else row.push(x);
     }
     const runs: [number, number, number][] = [];
-    for (const [y, xs] of rows) {
+    const runsByStyle = new Map<number, [number, number, number][]>();
+    for (const [rowKey, xs] of rows) {
+        const [styleText, yText] = rowKey.split("|");
+        const style = Number(styleText);
+        const y = Number(yText);
+        let list = runsByStyle.get(style);
+        if (list === undefined) {
+            list = [];
+            runsByStyle.set(style, list);
+        }
         xs.sort((a, b) => a - b);
         let start = xs[0]!;
         let prev = start;
+        const push = (): void => {
+            const run: [number, number, number] = [start, y, prev - start + 1];
+            runs.push(run);
+            list.push(run);
+        };
         for (let i = 1; i < xs.length; i++) {
             const x = xs[i]!;
             if (x === prev + 1) {
                 prev = x;
                 continue;
             }
-            runs.push([start, y, prev - start + 1]);
+            push();
             start = x;
             prev = x;
         }
-        runs.push([start, y, prev - start + 1]);
+        push();
     }
     const outline = traceOutline(data.cellPoints(), data.edgeKinds());
-    return { version: data.version, runs, walls: outline.walls, doors: outline.doors, windows: outline.windows };
+    return {
+        version: data.version,
+        runs,
+        runsByStyle,
+        walls: outline.walls,
+        doors: outline.doors,
+        windows: outline.windows,
+    };
 }
 
 function getGeometry(data: GridLayerData): Geometry {
@@ -310,6 +335,93 @@ function drawSunShadows(ctx: CanvasRenderingContext2D, geometry: Geometry, sun: 
     ctx.fill("nonzero");
 }
 
+// ---------------------------------------------------------------- styles
+
+const wallImages = new Map<string, HTMLImageElement>();
+
+/** Uploaded wall art, loaded once per asset; redraws the floor when it arrives. */
+function getWallImage(hash: string, floorName: string): HTMLImageElement {
+    let img = wallImages.get(hash);
+    if (img === undefined) {
+        img = new Image();
+        img.src = getImageSrcFromHash(hash);
+        img.addEventListener("load", () => {
+            const floor = floorSystem.getFloor({ name: floorName }, false);
+            if (floor !== undefined) floorSystem.invalidate(floor);
+        });
+        wallImages.set(hash, img);
+    }
+    return img;
+}
+
+/** Walls: plain thin walls are one stroked path; styled walls are textured rectangles along each segment. */
+function drawWalls(
+    ctx: CanvasRenderingContext2D,
+    walls: WallPolyline[],
+    settings: WallSettings,
+    floorName: string,
+): void {
+    const width = WALL_WIDTHS[settings.width] * CELL;
+    if (settings.style === "plain") {
+        ctx.strokeStyle = WALL_COLOUR;
+        ctx.lineWidth = width;
+        ctx.lineCap = "square";
+        ctx.lineJoin = "miter";
+        ctx.beginPath();
+        for (const wall of walls) drawPolyline(ctx, wall);
+        ctx.stroke();
+        return;
+    }
+    const image =
+        settings.style === "image" && settings.image !== undefined
+            ? getWallImage(settings.image, floorName)
+            : undefined;
+    const fill = wallPattern(ctx, settings.style, width, image);
+    for (const wall of walls) {
+        const pts = wall.closed ? [...wall.points, wall.points[0]!] : wall.points;
+        for (let i = 0; i < pts.length - 1; i++) {
+            const [ax, ay] = pts[i]!;
+            const [bx, by] = pts[i + 1]!;
+            const len = Math.hypot(bx - ax, by - ay) * CELL;
+            ctx.save();
+            ctx.translate(ax * CELL, ay * CELL);
+            ctx.rotate(Math.atan2(by - ay, bx - ax));
+            // Extend by half a wall at both ends so corners are filled
+            ctx.fillStyle = fill;
+            ctx.fillRect(-width / 2, -width / 2, len + width, width);
+            ctx.strokeStyle = "rgba(20, 15, 10, 0.6)";
+            ctx.lineWidth = Math.max(1, width * 0.06);
+            ctx.strokeRect(-width / 2, -width / 2, len + width, width);
+            ctx.restore();
+        }
+    }
+}
+
+/**
+ * Procedural background behind everything on the map layer (called before the map's own shapes).
+ * "none" leaves the floor's normal background (colour or uploaded image) as it is.
+ */
+export function drawMapBuilderBackground(
+    ctx: CanvasRenderingContext2D,
+    floorId: FloorId,
+    width: number,
+    height: number,
+): void {
+    const floor = floorSystem.getFloor({ id: floorId });
+    if (floor === undefined) return;
+    const style = grids.get(floor.name)?.settings.background ?? "none";
+    if (style === "none") return;
+    const { zoom, panX, panY } = positionState.readonly;
+    ctx.save();
+    ctx.transform(zoom, 0, 0, zoom, panX * zoom, panY * zoom);
+    const pattern = backgroundPattern(ctx, style);
+    if (pattern !== null) {
+        ctx.fillStyle = pattern;
+        ctx.fillRect(-panX, -panY, width / zoom, height / zoom);
+    }
+    ctx.restore();
+}
+
 /** Called from MapLayer.draw for every floor. */
 export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId): void {
     const floor = floorSystem.getFloor({ id: floorId });
@@ -333,20 +445,16 @@ export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId):
     const sun = grid.settings.sun ?? DEFAULT_SUN;
     if (sun.enabled && locationSettingsState.raw.ambientLight.value) drawSunShadows(ctx, geometry, sun);
 
-    // Floors
-    ctx.fillStyle = FLOOR_COLOUR;
-    ctx.beginPath();
-    for (const [x, y, len] of geometry.runs) ctx.rect(x * CELL, y * CELL, len * CELL, CELL);
-    ctx.fill();
+    // Floors, one fill per style
+    for (const [style, runs] of geometry.runsByStyle) {
+        ctx.fillStyle = floorPattern(ctx, floorStyleOf(style));
+        ctx.beginPath();
+        for (const [x, y, len] of runs) ctx.rect(x * CELL, y * CELL, len * CELL, CELL);
+        ctx.fill();
+    }
 
     // Walls
-    ctx.strokeStyle = WALL_COLOUR;
-    ctx.lineWidth = WALL_WIDTH * CELL;
-    ctx.lineCap = "square";
-    ctx.lineJoin = "miter";
-    ctx.beginPath();
-    for (const wall of geometry.walls) drawPolyline(ctx, wall);
-    ctx.stroke();
+    drawWalls(ctx, geometry.walls, { ...DEFAULT_WALLS, ...grid.settings.walls }, floor.name);
 
     // Doors and windows sit in the gaps the tracer leaves in the walls
     const doorStates =

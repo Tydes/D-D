@@ -1,8 +1,9 @@
 import { reactive } from "vue";
 
 import type { FloorGridState } from "./grid";
+import type { FloorStyle } from "./textures";
 
-export type MapBuilderMode = "paint" | "rect" | "erase" | "wall" | "corridor" | "door" | "window" | "light";
+export type MapBuilderMode = "paint" | "rect" | "erase" | "wall" | "corridor" | "door" | "window" | "light" | "style";
 export type LightPreset = "torch" | "lantern" | "candle";
 
 /** Non-reactive storage: these maps can hold thousands of cells, so keep them out of Vue's reactivity. */
@@ -15,6 +16,8 @@ export const mapBuilderState = reactive({
     /** Difficulty used when locking a door (Pick lock: d20 + bonus must reach this). */
     lockDc: 15,
     lightPreset: "torch" as LightPreset,
+    /** Floor style used by Paint, Rectangle and Corridor */
+    floorStyle: "plain" as FloorStyle,
     /** True while the Map Builder tool is selected (used to draw editing helpers like light markers). */
     toolActive: false,
     /** Bumped when floor settings change, so the toolbar re-reads them. */
