@@ -152,9 +152,21 @@ export interface SunSettings {
     length: number;
 }
 
+export interface WallSettings {
+    style: "plain" | "stone" | "wood" | "cave" | "brick" | "image";
+    width: "thin" | "medium" | "thick";
+    /** Asset file hash, when style is "image" */
+    image?: string;
+}
+
 export interface FloorSettings {
     sun?: SunSettings;
+    /** Procedural background behind the map ("none" uses the floor's normal background colour/image). */
+    background?: "none" | "parchment" | "stone" | "grass" | "water";
+    walls?: WallSettings;
 }
+
+export const DEFAULT_WALLS: WallSettings = { style: "plain", width: "thin" };
 
 export const DEFAULT_SUN: SunSettings = { enabled: false, angle: 135, length: 1.5 };
 

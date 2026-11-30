@@ -181,7 +181,9 @@ class FloorSystem implements System {
     }
 
     setFloorBackground(floorRepr: FloorRepresentation, backgroundValue: string | undefined, sync: boolean): void {
-        if (!gameState.raw.isDm) return;
+        // Only the DM may change it, but everyone must apply changes received from the server
+        // (previously players ignored them until they reloaded)
+        if (sync && !gameState.raw.isDm) return;
         const floor = this.getFloor(floorRepr, false);
         if (floor === undefined) return;
 

@@ -43,6 +43,10 @@ EDGE_KEY_RE = re.compile(r"^-?\d{1,5},-?\d{1,5},[hv]$")
 EDGE_KINDS = {"wall", "door", "window"}
 MAX_WALL_SHAPES = 5_000  # per sync message
 DEFAULT_LOCK_DC = 15
+BACKGROUND_STYLES = {"none", "parchment", "stone", "grass", "water"}
+WALL_STYLES = {"plain", "stone", "wood", "cave", "brick", "image"}
+WALL_WIDTHS = {"thin", "medium", "thick"}
+ASSET_HASH_RE = re.compile(r"^[a-zA-Z0-9_-]{1,128}$")
 PICK_LOCK_COOLDOWN = 5.0  # seconds between attempts by one player on one door
 
 # (player id, door uuid) -> time of the last pick lock attempt
@@ -542,6 +546,26 @@ def _validate_settings(raw: Any) -> dict[str, Any] | None:
             "angle": int(angle) % 360,
             "length": round(max(0.25, min(6.0, float(length))), 2),
         }
+    background = raw.get("background")
+    if background is not None:
+        if background not in BACKGROUND_STYLES:
+            return None
+        out["background"] = background
+    walls = raw.get("walls")
+    if walls is not None:
+        if not isinstance(walls, dict):
+            return None
+        style = walls.get("style", "plain")
+        width = walls.get("width", "thin")
+        image = walls.get("image")
+        if style not in WALL_STYLES or width not in WALL_WIDTHS:
+            return None
+        clean_walls: dict[str, Any] = {"style": style, "width": width}
+        if image is not None:
+            if not isinstance(image, str) or not ASSET_HASH_RE.match(image):
+                return None
+            clean_walls["image"] = image
+        out["walls"] = clean_walls
     return out
 
 
