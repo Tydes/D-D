@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { corridorCells, lineCells, rectangleCells, straightWallEdges } from "../../../src/game/mapBuilder/brushes";
+import {
+    clickEdgeFeature,
+    corridorCells,
+    edgeNeighbours,
+    lineCells,
+    rectangleCells,
+    straightWallEdges,
+} from "../../../src/game/mapBuilder/brushes";
 
 const keys = (cells: [number, number][]): string[] => cells.map(([x, y]) => `${x},${y}`).sort();
 
@@ -59,5 +66,55 @@ describe("Map Builder brushes", () => {
 
     it("straightWallEdges draws a horizontal wall when dragging sideways, in either direction", () => {
         expect(straightWallEdges([4.5, 2.2], [1.2, 1.9])).toEqual(["1,2,h", "2,2,h", "3,2,h", "4,2,h"]);
+    });
+});
+
+describe("Map Builder door and window clicks", () => {
+    // A 3 x 1 room: cells (0,0) (1,0) (2,0)
+    const floor = new Set(["0,0", "1,0", "2,0"]);
+    const isFloor = (x: number, y: number): boolean => floor.has(`${x},${y}`);
+
+    it("puts a door on an outer wall", () => {
+        expect(clickEdgeFeature("1,0,h", "door", undefined, isFloor, false)).toEqual({ kind: "door" });
+    });
+
+    it("ignores edges with no floor next to them", () => {
+        expect(clickEdgeFeature("5,5,h", "door", undefined, isFloor, false)).toBeUndefined();
+    });
+
+    it("removing a door on an outer wall leaves a plain wall (no override)", () => {
+        expect(clickEdgeFeature("1,0,h", "door", { kind: "door" }, isFloor, false)).toBeNull();
+    });
+
+    it("removing a door between two floor squares puts the dividing wall back", () => {
+        expect(clickEdgeFeature("1,0,v", "door", { kind: "door" }, isFloor, false)).toEqual({ kind: "wall" });
+    });
+
+    it("turns a door into a window", () => {
+        expect(clickEdgeFeature("1,0,h", "window", { kind: "door" }, isFloor, false)).toEqual({ kind: "window" });
+    });
+
+    it("Shift-click toggles the lock on a door, and only on a door", () => {
+        expect(clickEdgeFeature("1,0,h", "door", { kind: "door" }, isFloor, true)).toEqual({
+            kind: "door",
+            locked: true,
+        });
+        expect(clickEdgeFeature("1,0,h", "door", { kind: "door", locked: true }, isFloor, true)).toEqual({
+            kind: "door",
+            locked: false,
+        });
+        expect(clickEdgeFeature("1,0,h", "door", undefined, isFloor, true)).toBeUndefined();
+        expect(clickEdgeFeature("1,0,h", "window", { kind: "window" }, isFloor, true)).toBeUndefined();
+    });
+
+    it("edgeNeighbours gives the cells above/below or left/right of an edge", () => {
+        expect(edgeNeighbours("3,4,h")).toEqual([
+            [3, 3],
+            [3, 4],
+        ]);
+        expect(edgeNeighbours("3,4,v")).toEqual([
+            [2, 4],
+            [3, 4],
+        ]);
     });
 });

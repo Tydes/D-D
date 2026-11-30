@@ -87,3 +87,55 @@ export function corridorCells(a: Cell, b: Cell, width: 1 | 2, verticalFirst: boo
     if (width === 2) add(corner[0] + 1, corner[1] + 1); // fill the inside of the bend
     return [...cells.values()];
 }
+
+export interface EdgeFeature {
+    kind: "wall" | "door" | "window";
+    locked?: boolean;
+}
+
+/** The two cells on either side of an edge. */
+export function edgeNeighbours(key: string): [Cell, Cell] {
+    const [xs, ys, o] = key.split(",");
+    const x = Number(xs);
+    const y = Number(ys);
+    return o === "h"
+        ? [
+              [x, y - 1],
+              [x, y],
+          ]
+        : [
+              [x - 1, y],
+              [x, y],
+          ];
+}
+
+/**
+ * What clicking an edge with the Door or Window brush does. Returns the new edge value
+ * (null = no override), or undefined when nothing should change.
+ *
+ * - The edge must touch floor, otherwise there's nothing to put a door in.
+ * - Clicking an edge that already has this feature removes it again: a boundary edge goes back to a
+ *   plain wall (no override needed), an edge between two floor squares goes back to a dividing wall.
+ * - Shift-clicking an existing door toggles its lock.
+ */
+export function clickEdgeFeature(
+    key: string,
+    kind: "door" | "window",
+    current: EdgeFeature | undefined,
+    isFloor: (x: number, y: number) => boolean,
+    toggleLock: boolean,
+): EdgeFeature | null | undefined {
+    const [a, b] = edgeNeighbours(key);
+    const floorA = isFloor(a[0], a[1]);
+    const floorB = isFloor(b[0], b[1]);
+    if (!floorA && !floorB) return undefined;
+
+    if (toggleLock) {
+        if (kind !== "door" || current?.kind !== "door") return undefined;
+        return { kind: "door", locked: !(current.locked ?? false) };
+    }
+    if (current?.kind === kind) {
+        return floorA && floorB ? { kind: "wall" } : null;
+    }
+    return { kind };
+}

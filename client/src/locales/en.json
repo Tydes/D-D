@@ -746,10 +746,14 @@
                     "preview": "Preview as player",
                     "preview_hint": "Shows the published map as players see it. Click FP in the toolbar to return.",
                     "hex_disabled": "The Map Builder only works on square grids. Change the grid type in the location settings to use it.",
-                    "shortcuts": "Shortcuts: P paint · R rectangle · E erase · W wall · C corridor · Ctrl+Z undo · Ctrl+Shift+Z redo",
+                    "shortcuts": "Shortcuts: P paint · R rectangle · C corridor · E erase · W wall · D door · G window · Ctrl+Z undo · Ctrl+Shift+Z redo",
                     "cells": "{count} squares",
                     "timings": "Show timings",
-                    "fill_test": "Fill 100×100 (test)"
+                    "fill_test": "Fill 100×100 (test)",
+                    "door": "Door",
+                    "window": "Window",
+                    "door_hint": "Click a wall to add a door, click it again to remove it. Shift-click a door to lock or unlock it (the gold dot means locked). Locked doors send you a request when a player tries them.",
+                    "window_hint": "Click a wall to add a window: it blocks movement but not sight. Click it again to remove it."
                 }
             },
             "ui": {

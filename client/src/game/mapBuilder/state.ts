@@ -2,7 +2,7 @@ import { reactive } from "vue";
 
 import type { FloorGridState } from "./grid";
 
-export type MapBuilderMode = "paint" | "rect" | "erase" | "wall" | "corridor";
+export type MapBuilderMode = "paint" | "rect" | "erase" | "wall" | "corridor" | "door" | "window";
 
 /** Non-reactive storage: these maps can hold thousands of cells, so keep them out of Vue's reactivity. */
 export const grids = new Map<string, FloorGridState>(); // keyed by floor name
