@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { getImageSrcFromHash } from "../../../assets/utils";
@@ -8,10 +8,9 @@ import { getShape } from "../../id";
 import type { IAsset } from "../../interfaces/shapes/asset";
 import { accessState } from "../../systems/access/state";
 import { gameState } from "../../systems/game/state";
-import { propertiesState } from "../../systems/properties/state";
 import { selectedState } from "../../systems/selected/state";
 
-import { canOpenCharacterSheet, getCharacterService, openCharacterSheet } from "./characterSheet";
+import { canOpenCharacterSheet, getCharacterService, openCharacterSheet, tokenName } from "./characterSheet";
 import CharacterStats from "./CharacterStats.vue";
 import ShellIcon from "./ShellIcon.vue";
 
@@ -31,9 +30,20 @@ const shape = computed<LocalId | undefined>(() => {
 // Players only; the DM runs many tokens
 const visible = computed(() => !gameState.reactive.isDm && shape.value !== undefined);
 
+// Token names aren't reactive for unselected tokens, so check again now and then
+const tick = ref(0);
+let timer: number | undefined;
+onMounted(() => (timer = window.setInterval(() => tick.value++, 2000)));
+onUnmounted(() => window.clearInterval(timer));
+
+// The name from the character sheet wins; otherwise the token's own name
+const sheetName = ref<string | undefined>();
+watch(shape, () => (sheetName.value = undefined));
+
 const name = computed(() => {
+    void tick.value;
     if (shape.value === undefined) return "";
-    return propertiesState.reactive.data.get(shape.value)?.name ?? "";
+    return sheetName.value ?? tokenName(shape.value) ?? "";
 });
 
 const portrait = computed(() => {
@@ -74,7 +84,7 @@ function open(): void {
                 {{ owned.indexOf(shape) + 1 }}/{{ owned.length }}
             </button>
         </div>
-        <CharacterStats v-if="hasService" :key="shape" :shape="shape" />
+        <CharacterStats v-if="hasService" :key="shape" :shape="shape" @name="sheetName = $event" />
         <button v-if="canOpen" class="cc-open" @click="open">
             <ShellIcon name="note" :size="15" />
             {{ t("game.ui.shell.CharacterCard.open_sheet") }}

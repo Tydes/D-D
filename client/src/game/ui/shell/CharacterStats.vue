@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { LocalId } from "../../../core/id";
@@ -9,9 +9,18 @@ import { getCharacterService, numberOf } from "./characterSheet";
 // Mounted only once the SRD character service exists, because useCharacter must run during setup
 const props = defineProps<{ shape: LocalId; compact?: boolean }>();
 
+const emit = defineEmits<(e: "name", name: string | undefined) => void>();
+
 const { t } = useI18n();
 
 const character = getCharacterService()!.useCharacter(() => props.shape);
+
+// Let the card show the character's name from the sheet
+watch(
+    () => character.value?.details?.name,
+    (name) => emit("name", name !== undefined && name.trim() !== "" ? name.trim() : undefined),
+    { immediate: true },
+);
 
 const hp = computed(() => character.value?.state?.hitPoints);
 const maxHp = computed(() => numberOf(character.value?.hitPointMax));

@@ -14,11 +14,10 @@ import { floorSystem } from "../../systems/floors";
 import { floorState } from "../../systems/floors/state";
 import { gameState } from "../../systems/game/state";
 import { playerState } from "../../systems/players/state";
-import { propertiesState } from "../../systems/properties/state";
 import { selectedSystem } from "../../systems/selected";
 import { selectedState } from "../../systems/selected/state";
 
-import { canOpenCharacterSheet, getCharacterService, openCharacterSheet } from "./characterSheet";
+import { canOpenCharacterSheet, getCharacterService, openCharacterSheet, tokenName } from "./characterSheet";
 import CharacterStats from "./CharacterStats.vue";
 import ShellIcon from "./ShellIcon.vue";
 
@@ -52,10 +51,24 @@ const party = computed<Member[]>(() => {
             (user) => playerNames.value.has(user) && accessSystem.getAccess(id, user)?.edit === true,
         );
         if (owners.length === 0) continue;
-        members.push({ id, name: propertiesState.reactive.data.get(id)?.name ?? "?", owners });
+        members.push({ id, name: displayName(id), owners });
     }
     return members.toSorted((a, b) => a.owners[0]!.localeCompare(b.owners[0]!) || a.name.localeCompare(b.name));
 });
+
+// Names from the character sheets, filled in by each row's stats
+const sheetNames = ref(new Map<LocalId, string>());
+
+function setSheetName(id: LocalId, name: string | undefined): void {
+    const next = new Map(sheetNames.value);
+    if (name === undefined) next.delete(id);
+    else next.set(id, name);
+    sheetNames.value = next;
+}
+
+function displayName(id: LocalId): string {
+    return sheetNames.value.get(id) ?? tokenName(id) ?? t("game.ui.shell.CharacterCard.unnamed");
+}
 
 const hasService = computed(() => getCharacterService() !== undefined);
 
@@ -93,10 +106,10 @@ function open(id: LocalId): void {
     <div v-if="visible && (party.length > 0 || npc !== undefined)" class="party-stack">
         <section v-if="npc !== undefined" class="party-card" :aria-label="t('game.ui.shell.PartyCard.selected')">
             <header class="pc-header">
-                <span class="pc-title">{{ propertiesState.reactive.data.get(npc)?.name ?? "?" }}</span>
+                <span class="pc-title">{{ displayName(npc) }}</span>
                 <span class="pc-tag">{{ t("game.ui.shell.PartyCard.selected") }}</span>
             </header>
-            <CharacterStats v-if="hasService" :key="npc" :shape="npc" />
+            <CharacterStats v-if="hasService" :key="npc" :shape="npc" @name="setSheetName(npc, $event)" />
             <button v-if="canOpenCharacterSheet(npc)" class="pc-open" @click="open(npc)">
                 <ShellIcon name="note" :size="15" />
                 {{ t("game.ui.shell.CharacterCard.open_sheet") }}
@@ -119,7 +132,13 @@ function open(id: LocalId): void {
                         <span class="pc-name-text">{{ member.name }}</span>
                         <span class="pc-owner">{{ member.owners.join(", ") }}</span>
                     </button>
-                    <CharacterStats v-if="hasService" :key="member.id" :shape="member.id" compact />
+                    <CharacterStats
+                        v-if="hasService"
+                        :key="member.id"
+                        :shape="member.id"
+                        compact
+                        @name="setSheetName(member.id, $event)"
+                    />
                     <button
                         v-if="canOpenCharacterSheet(member.id)"
                         class="pc-icon"

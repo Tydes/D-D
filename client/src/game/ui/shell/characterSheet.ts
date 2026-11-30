@@ -10,6 +10,7 @@ import type { MaybeRefOrGetter, Ref } from "vue";
 import type { Section } from "../../../core/components/contextMenu/types";
 import type { LocalId } from "../../../core/id";
 import { getModApi } from "../../../mods/apis";
+import { getProperties } from "../../systems/properties/state";
 import { uiState } from "../../systems/ui/state";
 
 const SHEET_ENTRY_TITLE = "Open Character Sheet";
@@ -78,4 +79,13 @@ export function getCharacterService(): CharacterServiceLike | undefined {
 
 export function numberOf(value: DiceValue | undefined): number | undefined {
     return value !== undefined && value.kind === "number" && "value" in value ? (value.value as number) : undefined;
+}
+
+/**
+ * The token's name. Read from the full property store: the reactive copy only
+ * holds tokens that have been selected, which made unselected tokens show "?".
+ */
+export function tokenName(shape: LocalId): string | undefined {
+    const name = getProperties(shape)?.name;
+    return name === undefined || name === "" ? undefined : name;
 }
