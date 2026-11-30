@@ -229,7 +229,7 @@ function calculateY(gridX: number, gridType: GridType): void {
             text-align: center;
             margin-bottom: 10px;
             padding-bottom: 5px;
-            border-bottom: 1px solid black;
+            border-bottom: 1px solid var(--pa-border);
         }
 
         .map-lock {
@@ -245,7 +245,7 @@ function calculateY(gridX: number, gridType: GridType): void {
                 content: "";
                 position: absolute;
                 background-color: transparent;
-                border: solid 1px black;
+                border: solid 1px var(--pa-border);
                 border-left: none;
                 border-radius: 3px;
                 right: 7px;
@@ -257,7 +257,7 @@ function calculateY(gridX: number, gridType: GridType): void {
 
             &::after {
                 content: "";
-                background-color: white;
+                background-color: var(--pa-panel);
                 position: absolute;
                 right: 16px;
                 width: 4px;
@@ -265,7 +265,7 @@ function calculateY(gridX: number, gridType: GridType): void {
             }
 
             svg {
-                background-color: white;
+                background-color: var(--pa-panel);
                 transform: rotate(135deg);
             }
         }
@@ -290,7 +290,7 @@ function calculateY(gridX: number, gridType: GridType): void {
             font-weight: bold;
             text-align: center;
             font-style: italic;
-            border: solid 1px black;
+            border: solid 1px var(--pa-border);
 
             &:hover {
                 font-style: normal;
@@ -303,7 +303,7 @@ function calculateY(gridX: number, gridType: GridType): void {
 
         .apply {
             font-weight: bold;
-            box-shadow: 1px 1px 0px black;
+            box-shadow: 1px 1px 0px var(--pa-border);
         }
 
         .cancel {
@@ -322,11 +322,11 @@ function calculateY(gridX: number, gridType: GridType): void {
             margin-top: 7px;
             padding: 7px;
             border-radius: 7px;
-            border: solid 1px #7c253e;
+            border: solid 1px var(--pa-primary);
 
             &:hover {
-                color: white;
-                background-color: #7c253e;
+                color: var(--pa-on-primary);
+                background-color: var(--pa-primary);
                 cursor: pointer;
             }
         }

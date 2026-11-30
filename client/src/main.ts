@@ -7,11 +7,13 @@ import type { PluginOptions } from "vue-toastification";
 // eslint-disable-next-line import/default
 import App from "./App.vue";
 import { PlanarAllyModalsPlugin } from "./core/plugins/modals/plugin";
+import { loadTheme } from "./core/theme";
 import { loadFontAwesome } from "./fa";
 import { i18n } from "./i18n";
 import { router } from "./router";
 import { bootstrapRouter } from "./router/bootstrap";
 
+loadTheme();
 bootstrapRouter();
 
 loadFontAwesome();

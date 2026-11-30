@@ -31,8 +31,9 @@ import DiceMacros from "./dice/DiceMacros.vue";
         overflow: hidden;
         width: 26rem;
 
-        background-color: white;
-        border: solid 1px #2b2b2b;
+        background-color: var(--pa-panel);
+        color: var(--pa-text);
+        border: solid 1px var(--pa-border);
         border-radius: 1rem;
         padding: 1rem;
     }

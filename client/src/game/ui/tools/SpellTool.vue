@@ -98,7 +98,7 @@ async function selectShape(shape: SpellShape): Promise<void> {
 <style scoped lang="scss">
 .option {
     padding: 6px;
-    border: solid 1px #82c8a0;
+    border: solid 1px var(--pa-primary);
     border-radius: 0;
     flex: 1 1;
     display: flex;
@@ -114,7 +114,8 @@ async function selectShape(shape: SpellShape): Promise<void> {
 
 .option-selected,
 .option:hover {
-    background-color: #82c8a0;
+    background-color: var(--pa-primary);
+    color: var(--pa-on-primary);
     cursor: pointer;
 }
 

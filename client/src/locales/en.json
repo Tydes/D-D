@@ -414,6 +414,8 @@
                         "Gameboard": "Gameboard"
                     },
                     "AppearanceSettings": {
+                        "theme": "Colour theme",
+                        "theme_hint": "Changes the colours of the toolbars and panels. Only affects this browser, not your players.",
                         "toolbars": "Toolbars",
                         "use_tool_icons": "Use icons",
                         "fog": "Fog",

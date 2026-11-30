@@ -220,7 +220,7 @@ function onEditColourChange(colour: string): void {
         gap: 5px;
         padding: 5px 4px;
         cursor: pointer;
-        border: solid 1px #82c8a0;
+        border: solid 1px var(--pa-primary);
         font-size: 12px;
         font-weight: 600;
 
@@ -233,7 +233,7 @@ function onEditColourChange(colour: string): void {
         }
 
         &:hover {
-            background-color: rgba(130, 200, 160, 0.25);
+            background-color: var(--pa-selected);
         }
 
         svg {
@@ -242,10 +242,12 @@ function onEditColourChange(colour: string): void {
     }
 
     .interaction-active {
-        background-color: #82c8a0;
+        background-color: var(--pa-primary);
+        color: var(--pa-on-primary);
 
         &:hover {
-            background-color: #82c8a0;
+            background-color: var(--pa-primary);
+            color: var(--pa-on-primary);
         }
     }
 }
@@ -262,7 +264,7 @@ function onEditColourChange(colour: string): void {
         gap: 2px;
         padding: 6px 4px;
         cursor: pointer;
-        border: solid 1px #82c8a0;
+        border: solid 1px var(--pa-primary);
         font-size: 12px;
 
         &:first-child {
@@ -274,7 +276,8 @@ function onEditColourChange(colour: string): void {
         }
 
         &:hover {
-            background-color: #82c8a0;
+            background-color: var(--pa-primary);
+            color: var(--pa-on-primary);
         }
 
         svg {
@@ -283,7 +286,8 @@ function onEditColourChange(colour: string): void {
     }
 
     .light-mode-active {
-        background-color: #82c8a0;
+        background-color: var(--pa-primary);
+        color: var(--pa-on-primary);
     }
 }
 
@@ -306,7 +310,7 @@ function onEditColourChange(colour: string): void {
 .light-hint {
     font-size: 0.8em;
     font-style: italic;
-    color: #888;
+    color: var(--pa-muted);
     text-align: center;
     margin-top: 4px;
 }
@@ -324,7 +328,7 @@ function onEditColourChange(colour: string): void {
     padding: 4px 6px;
     border-radius: 4px;
     font-size: 0.85em;
-    color: #666;
+    color: var(--pa-muted);
     transition: all 0.15s ease;
 
     .step-indicator {
@@ -334,7 +338,7 @@ function onEditColourChange(colour: string): void {
         width: 20px;
         height: 20px;
         border-radius: 50%;
-        border: 1.5px solid #666;
+        border: 1.5px solid var(--pa-muted);
         font-size: 0.75em;
         font-weight: 600;
         flex-shrink: 0;
@@ -347,21 +351,21 @@ function onEditColourChange(colour: string): void {
     }
 
     &.step-active {
-        color: #222;
+        color: var(--pa-text);
 
         .step-indicator {
-            border-color: #333;
-            color: #333;
-            background-color: rgba(0, 0, 0, 0.05);
+            border-color: var(--pa-text);
+            color: var(--pa-text);
+            background-color: var(--pa-panel-2);
         }
     }
 
     &.step-completed {
-        color: #82c8a0;
+        color: var(--pa-primary);
 
         .step-indicator {
-            border-color: #82c8a0;
-            color: #82c8a0;
+            border-color: var(--pa-primary);
+            color: var(--pa-primary);
             font-size: 0.85em;
         }
     }
