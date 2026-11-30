@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { POSITION, useToast } from "vue-toastification";
 
-import SliderComponent from "../../core/components/slider/SliderComponent.vue";
-import { baseAdjust } from "../../core/http";
 import { activeShapeStore } from "../../store/activeShape";
 import { coreStore } from "../../store/core";
 import { gameState } from "../systems/game/state";
@@ -25,6 +23,8 @@ import LocationBar from "./menu/LocationBar.vue";
 import MenuBar from "./menu/MenuBar.vue";
 import ModalStack from "./ModalStack.vue";
 import SelectionInfo from "./SelectionInfo.vue";
+import TopBar from "./shell/TopBar.vue";
+import ZoomControl from "./shell/ZoomControl.vue";
 import UpdateToast from "./toasts/UpdateToast.vue";
 import CreateTokenDialog from "./tokendialog/CreateTokenDialog.vue";
 import { tokenDialogVisible } from "./tokendialog/state";
@@ -41,9 +41,11 @@ const visible = reactive({
     locations: false,
     settings: false,
 });
-const topLeft = computed(() => visible.locations && visible.settings);
 
-const releaseVersion = computed(() => coreState.version.release);
+// Grid rows: top bar, location strip (animated open/closed), main area
+const TOP_BAR = "48px";
+// Grid columns: side menu (animated open/closed), tool rail, main area
+const RAIL = "52px";
 
 // Strips the patch part (2026.1.2 -> 2026.1), as only these major releases get a blog post.
 // Returns undefined for versions that are not a release (e.g. dev builds).
@@ -101,11 +103,11 @@ function toggleLocations(): void {
     const interval = setInterval(() => {
         if (uiEl.value === null) return;
         i += 0.625;
-        uiEl.value.style.gridTemplateRows = `${!oldState ? i : 6.25 - i}rem auto 1fr auto`;
+        uiEl.value.style.gridTemplateRows = `${TOP_BAR} ${!oldState ? i : 6.25 - i}rem 1fr`;
         if (i >= 6.25) {
             clearInterval(interval);
             // Force height to become auto instead of harcoding it to 100px
-            uiEl.value.style.gridTemplateRows = `${!oldState ? "auto" : 0} auto 1fr auto`;
+            uiEl.value.style.gridTemplateRows = `${TOP_BAR} ${!oldState ? "auto" : 0} 1fr`;
             if (!oldState) visible.locations = true;
         }
     }, 20);
@@ -117,131 +119,46 @@ function toggleMenu(): void {
     const interval = setInterval(() => {
         if (uiEl.value === null) return;
         i += 0.625;
-        uiEl.value.style.gridTemplateColumns = `${visible.settings ? i : 12.5 - i}rem repeat(3, 1fr)`;
+        uiEl.value.style.gridTemplateColumns = `${visible.settings ? i : 12.5 - i}rem ${RAIL} 1fr`;
         if (i >= 12.5) {
             clearInterval(interval);
         }
     }, 20);
 }
-
-const zoomDisplay = computed({
-    get(): number {
-        return positionState.reactive.zoomDisplay;
-    },
-    set(zoom: number) {
-        positionSystem.setZoomDisplay(zoom, { invalidate: true, updateSectors: true, sync: true });
-    },
-});
-
-function setTempZoomDisplay(value: number): void {
-    positionSystem.setZoomDisplay(value, { invalidate: true, updateSectors: true, sync: false });
-}
 </script>
 
 <template>
     <div v-show="uiState.reactive.showUi" id="ui" ref="uiEl">
-        <div v-show="topLeft" id="logo">
-            <div id="logo-icons">
-                <a href="https://www.planarally.io" target="_blank" rel="noopener noreferrer">
-                    <img :src="baseAdjust('/static/favicon.png')" alt="" />
-                </a>
-                <div id="logo-links">
-                    <a
-                        href="https://github.com/kruptein/PlanarAlly"
-                        target="_blank"
-                        :title="t('game.ui.ui.github_msg')"
-                        rel="noopener noreferrer"
-                    >
-                        <font-awesome-icon :icon="['fab', 'github']" />
-                    </a>
-                    <a
-                        href="https://discord.gg/mubGnTe"
-                        target="_blank"
-                        :title="t('game.ui.ui.discord_msg')"
-                        rel="noopener noreferrer"
-                    >
-                        <font-awesome-icon :icon="['fab', 'discord']" />
-                    </a>
-                    <a
-                        href="https://www.patreon.com/planarally"
-                        target="_blank"
-                        :title="t('game.ui.ui.patreon_msg')"
-                        rel="noopener noreferrer"
-                    >
-                        <font-awesome-icon :icon="['fab', 'patreon']" />
-                    </a>
-                </div>
-            </div>
-            <div id="logo-version">
-                <span>{{ t("common.version") }}</span>
-                <span>{{ releaseVersion }}</span>
-            </div>
-        </div>
-        <!-- RADIAL MENU -->
-        <div id="radialmenu">
-            <div class="rm-wrapper">
-                <div class="rm-toggler">
-                    <ul class="rm-list" :class="{ 'rm-list-dm': gameState.reactive.isDm }">
-                        <li
-                            v-if="gameState.reactive.isDm"
-                            id="rm-locations"
-                            class="rm-item"
-                            :title="t('game.ui.ui.open_loc_menu')"
-                            @click.prevent="toggleLocations"
-                        >
-                            <a href="#">
-                                <font-awesome-icon :icon="['far', 'compass']" />
-                            </a>
-                        </li>
-                        <li
-                            id="rm-settings"
-                            class="rm-item"
-                            :title="t('game.ui.ui.open_settings')"
-                            @click.prevent="toggleMenu"
-                        >
-                            <a href="#">
-                                <font-awesome-icon icon="cog" />
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-                <span class="rm-topper"></span>
-            </div>
-        </div>
-        <div v-if="positionState.reactive.outOfBounds" id="oob" @click="positionSystem.returnToBounds">
-            {{ t("game.ui.ui.return_to_content") }}
-        </div>
+        <TopBar
+            :menu-open="visible.settings"
+            :locations-open="visible.locations"
+            @toggle-menu="toggleMenu"
+            @toggle-locations="toggleLocations"
+        />
         <TokenDirections />
         <!-- Core overlays -->
         <MenuBar />
         <Tools />
         <LocationBar v-if="gameState.reactive.isDm" :active="visible.locations" :menu-active="visible.settings" />
-        <div id="floor-and-chat">
-            <Chat v-if="roomState.reactive.enableChat" />
-            <Floors />
+        <div id="main-area">
+            <Annotation />
+            <div v-if="positionState.reactive.outOfBounds" id="oob" @click="positionSystem.returnToBounds">
+                {{ t("game.ui.ui.return_to_content") }}
+            </div>
+            <!-- Right-hand dock: selection info and the active tool's options -->
+            <div id="right-dock">
+                <SelectionInfo />
+                <div id="tool-dock"></div>
+            </div>
+            <div id="floor-and-chat">
+                <Chat v-if="roomState.reactive.enableChat" />
+                <Floors />
+            </div>
+            <ZoomControl id="zoom" />
         </div>
         <DefaultContext />
         <ShapeContext />
-        <Annotation />
         <RulePopover />
-        <SelectionInfo />
-        <!-- When updating zoom boundaries, also update store updateZoom function;
-            should probably do this using a store variable-->
-        <SliderComponent
-            id="zoom"
-            v-model="zoomDisplay"
-            height="6px"
-            width="200px"
-            :dot-size="[8, 20]"
-            :rail-style="{
-                backgroundColor: '#fff',
-                'box-shadow': '0.5px 0.5px 3px 1px rgba(0, 0, 0, .36)',
-            }"
-            :dot-style="{ 'border-radius': '15%' }"
-            :min="0"
-            :max="1"
-            @change="setTempZoomDisplay"
-        />
         <!-- Modals that can be rearranged -->
         <ModalStack />
         <!-- Modals that require immediate attention -->
@@ -257,194 +174,86 @@ function setTempZoomDisplay(value: number): void {
     position: absolute;
     display: grid;
     grid-template-areas:
-        "topleft locations locations locations"
-        "menu    menutoggle  annotation   zoom     "
-        "menu        .           .          .      "
-        "menu    floor-chat      .        tools    ";
-    grid-template-rows: 0 auto 1fr auto;
-    grid-template-columns: 0 repeat(3, 1fr);
+        "topbar topbar    topbar   "
+        "menu   locations locations"
+        "menu   rail      main     ";
+    grid-template-rows: 48px 0 1fr;
+    grid-template-columns: 0 52px 1fr;
     width: 100%;
     height: 100%;
 
     z-index: 0;
 }
 
+#main-area {
+    grid-area: main;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+}
+
+#right-dock {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    max-height: calc(100% - 76px);
+    overflow-y: auto;
+    // Room for panel shadows and the Draw tool's shape column, which sits left of its panel
+    padding: 0 2px 12px 60px;
+
+    > * {
+        pointer-events: auto;
+    }
+}
+
+#tool-dock {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+
+    &:empty {
+        display: none;
+    }
+}
+
 #floor-and-chat {
-    grid-area: floor-chat;
+    position: absolute;
+    left: 0;
+    bottom: 0;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
 }
 
-#logo {
-    pointer-events: auto;
-    grid-area: topleft;
-    background-color: #fa5a5a;
-    display: flex;
-    align-items: center;
-}
-
-#logo-icons {
-    flex: 1 1 0px;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-evenly;
-
-    > a {
-        display: contents;
-
-        > img {
-            display: block;
-            max-width: 45%;
-        }
-    }
-}
-
-#logo-links {
-    display: flex;
-    justify-content: space-evenly;
-
-    > a {
-        padding: 0 3px;
-    }
-}
-
-#logo-version {
-    flex: 1 1 0px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-
 #zoom {
-    pointer-events: auto;
-    justify-self: end;
-    top: 1rem;
-    right: 1.6rem;
-    grid-area: zoom;
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
 }
 
 #oob {
-    position: fixed;
-    bottom: 50px;
+    position: absolute;
+    bottom: 60px;
     left: 50%;
     transform: translateX(-50%);
     pointer-events: auto;
 
-    background-color: white;
-    padding: 20px 50px;
-    border-radius: 15px;
-    border: solid 3px black;
+    background-color: var(--pa-panel);
+    color: var(--pa-text);
+    padding: 12px 32px;
+    border-radius: 12px;
+    border: solid 1px var(--pa-border);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
 
     &:hover {
-        font-weight: bold;
+        border-color: var(--pa-primary);
         cursor: pointer;
     }
-}
-
-#radialmenu {
-    overflow: hidden;
-    grid-area: menutoggle;
-    z-index: -1;
-}
-
-.rm-item {
-    pointer-events: auto;
-}
-
-/* The svg is added by Font Awesome */
-
-.rm-list-dm #rm-locations svg {
-    margin-left: 3rem;
-}
-
-.rm-list-dm #rm-settings svg {
-    margin-bottom: 3rem;
-}
-
-/* https://codepen.io/jonigiuro/pen/kclIu/ */
-
-.rm-wrapper {
-    position: relative;
-    width: 12.5rem;
-    height: 12.5rem;
-    top: -6.25rem;
-    left: -6.25rem;
-
-    .rm-topper {
-        pointer-events: none;
-        text-align: center;
-        line-height: 3rem;
-        font-size: 1.6em;
-    }
-
-    .rm-toggler,
-    .rm-topper {
-        display: block;
-        position: absolute;
-        width: 3rem;
-        height: 3rem;
-        left: 50%;
-        top: 50%;
-        margin-left: -1.6rem;
-        margin-top: -1.6rem;
-        background: #fa5a5a;
-        color: white;
-        border-radius: 50%;
-
-        .rm-list {
-            opacity: 0.5;
-            list-style: none;
-            padding: 0;
-            width: 12.5rem;
-            height: 12.5rem;
-            overflow: hidden;
-            display: block;
-            border-radius: 50%;
-            transform: rotate(180deg);
-            box-shadow: 0 0 10px 0 rgba(0, 0, 0, 0.2);
-            margin: -4.7rem 0 0 -4.7rem;
-
-            .rm-item {
-                display: table;
-                width: 50%;
-                height: 50%;
-                float: left;
-                text-align: center;
-                box-shadow: inset 0 0 2px 0 rgba(0, 0, 0, 0.2);
-                background-color: white;
-
-                &:hover {
-                    background-color: #82c8a0;
-
-                    a {
-                        color: white;
-                    }
-                }
-
-                a {
-                    display: table-cell;
-                    vertical-align: middle;
-                    transform: rotate(-45deg);
-                    text-decoration: none;
-                    font-size: 1.6em;
-                    color: #82c8a0;
-                    border: none;
-                    outline: none;
-                }
-            }
-        }
-
-        &:hover .rm-list {
-            opacity: 1;
-        }
-    }
-}
-
-.rm-list-dm {
-    transform: rotate(135deg) !important; /* total deg: 135 */
 }
 
 .settingsfade-enter-active,

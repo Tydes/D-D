@@ -205,7 +205,10 @@ DIRECTORY.CSS changes
     flex-direction: column;
     justify-content: space-between;
 
-    background-color: #fa5a5a;
+    background-color: var(--pa-panel);
+    border-right: solid 1px var(--pa-border);
+    color: var(--pa-text);
+    color-scheme: var(--pa-color-scheme);
     overflow: auto;
     pointer-events: auto;
     touch-action: none;
@@ -219,15 +222,15 @@ DIRECTORY.CSS changes
 
 :deep() {
     .menu-accordion {
-        background-color: #eee;
-        color: #444;
+        background-color: var(--pa-panel);
+        color: var(--pa-text);
         cursor: pointer;
         padding: 1rem;
         text-align: left;
         border: none;
         outline: none;
         transition: 0.4s;
-        border-top: solid 1px #82c8a0;
+        border-top: solid 1px var(--pa-border);
         width: 100%;
         width: -moz-available;
         width: -webkit-fill-available;
@@ -236,11 +239,12 @@ DIRECTORY.CSS changes
 
     .menu-accordion-active,
     .menu-accordion:hover {
-        background-color: #82c8a0;
+        background-color: var(--pa-selected);
     }
 
     .menu-accordion-panel {
-        background-color: white;
+        background-color: var(--pa-panel-2);
+        color: var(--pa-text);
         display: none;
         overflow: hidden;
         min-height: 2em;
@@ -262,7 +266,7 @@ DIRECTORY.CSS changes
             align-items: center;
 
             &:hover {
-                background-color: #82c8a0;
+                background-color: var(--pa-selected);
             }
         }
     }

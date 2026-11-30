@@ -269,7 +269,8 @@ class SelectTool extends Tool implements ISelectTool {
         }
 
         // Logic Door Check
-        if (_.hoveredDoor !== undefined && activeToolMode.value === ToolMode.Play) {
+        // hoveredDoor is only set when the door may be used in the current mode (see the hover logic)
+        if (_.hoveredDoor !== undefined) {
             if (gameState.raw.isDm) {
                 doorSystem.toggleDoor(_.hoveredDoor);
                 return;
@@ -469,12 +470,16 @@ class SelectTool extends Tool implements ISelectTool {
         this.lastMousePosition = gp;
 
         // Logic hover
-        if (!this.active.value && activeToolMode.value === ToolMode.Play) {
+        // In Build mode (the DM's normal mode) only locked doors open on click, so unlocked
+        // doors can still be selected and moved. Map Builder doors are always locked shapes.
+        if (!this.active.value) {
+            const buildMode = activeToolMode.value === ToolMode.Build;
             let foundDoor = false;
             for (const id of doorSystem.getDoors()) {
                 const shape = getShape(id);
                 if (shape === undefined) continue;
                 if (shape.floorId !== floorState.currentFloor.value!.id) continue;
+                if (buildMode && getProperties(id)?.isLocked !== true) continue;
                 if (!shape.contains(gp)) continue;
                 if (doorSystem.canUse(id, playerSystem.getCurrentPlayerId()!) === Access.Disabled) continue;
 
@@ -485,8 +490,10 @@ class SelectTool extends Tool implements ISelectTool {
                     document.body.style.cursor = `url('${baseAdjust(`static/img/${state}.svg`)}') 16 16, auto`;
                 break;
             }
-            if (!foundDoor) {
+            if (!foundDoor && _.hoveredDoor !== undefined) {
                 _.hoveredDoor = undefined;
+                document.body.style.cursor = "default";
+            } else if (!foundDoor && !buildMode) {
                 document.body.style.cursor = "default";
             }
         }
