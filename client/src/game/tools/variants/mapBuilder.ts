@@ -1,6 +1,8 @@
 import { l2g } from "../../../core/conversions";
+import { toGP } from "../../../core/geometry";
 import type { LocalPoint } from "../../../core/geometry";
 import { GridType } from "../../../core/grid";
+import { SyncMode } from "../../../core/models/types";
 import { i18n } from "../../../i18n";
 import { mapBuilderSystem } from "../../mapBuilder";
 import {
@@ -15,17 +17,30 @@ import type { CellChange, EdgeChange } from "../../mapBuilder/grid";
 import { edgeKey } from "../../mapBuilder/outline";
 import { clearPreview, preview, setPreview } from "../../mapBuilder/render";
 import { mapBuilderState } from "../../mapBuilder/state";
-import type { MapBuilderMode } from "../../mapBuilder/state";
+import type { LightPreset, MapBuilderMode } from "../../mapBuilder/state";
 import { CELL } from "../../mapBuilder/walls";
 import { ToolName } from "../../models/tools";
 import type { ITool, ToolFeatures, ToolPermission } from "../../models/tools";
+import { deleteShapes } from "../../shapes/utils";
 import { floorState } from "../../systems/floors/state";
 import { gameState } from "../../systems/game/state";
 import { locationSettingsState } from "../../systems/settings/location/state";
 import { SelectFeatures } from "../models/select";
 import { Tool } from "../tool";
 
+import { LightMode, lightTool } from "./light";
+
 const DEFAULT_STYLE = 1;
+
+/** Light presets: radii are in the location's distance unit (feet by default), like the Light tool. */
+export const LIGHT_PRESETS: Record<
+    LightPreset,
+    { brightRadius: number; dimRadius: number; colour: string; angle: number }
+> = {
+    candle: { brightRadius: 5, dimRadius: 5, colour: "rgba(255, 185, 100, 0.45)", angle: 360 },
+    torch: { brightRadius: 20, dimRadius: 20, colour: "rgba(255, 170, 80, 0.45)", angle: 360 },
+    lantern: { brightRadius: 30, dimRadius: 30, colour: "rgba(255, 215, 140, 0.45)", angle: 360 },
+};
 
 function cellAt(lp: LocalPoint): Cell {
     const gp = l2g(lp);
@@ -88,11 +103,14 @@ class MapBuilderTool extends Tool implements ITool {
     }
 
     onSelect(): Promise<void> {
+        this.state.toolActive = true;
         mapBuilderSystem.refreshUi();
+        this.invalidate();
         return Promise.resolve();
     }
 
     onDeselect(): void {
+        this.state.toolActive = false;
         this.cancelStroke();
         preview.hoverEdge = undefined;
         this.invalidate();
@@ -144,6 +162,22 @@ class MapBuilderTool extends Tool implements ITool {
 
         const floor = this.floorName!;
 
+        if (this.state.mode === "light") {
+            // Click an existing light to remove it, otherwise place the chosen preset in the middle of the square
+            const gp = l2g(lp);
+            const hit = lightTool.findShapeAt(gp);
+            if (hit !== undefined && hit.mode === LightMode.PointLight) {
+                deleteShapes([hit.shape], SyncMode.FULL_SYNC);
+            } else {
+                const [cx, cy] = cellAt(lp);
+                lightTool.placeLight(toGP((cx + 0.5) * CELL, (cy + 0.5) * CELL), false, {
+                    ...LIGHT_PRESETS[this.state.lightPreset],
+                });
+            }
+            this.invalidate(); // redraw the light markers
+            return Promise.resolve();
+        }
+
         if (this.state.mode === "door" || this.state.mode === "window") {
             // Doors and windows are single clicks on an edge
             const key = edgeAt(lp);
@@ -154,6 +188,7 @@ class MapBuilderTool extends Tool implements ITool {
                 draft.edges.get(key),
                 (x, y) => draft.getCell(x, y) !== 0,
                 this.shiftHeld,
+                this.state.lockDc,
             );
             if (next !== undefined) mapBuilderSystem.applyDraftChanges(floor, [], [[key, next]]);
             return Promise.resolve();
@@ -259,6 +294,7 @@ class MapBuilderTool extends Tool implements ITool {
                 c: "corridor",
                 d: "door",
                 g: "window",
+                l: "light",
             };
             const mode = modes[event.key.toLowerCase()];
             if (mode !== undefined) {

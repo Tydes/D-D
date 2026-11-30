@@ -8,6 +8,8 @@ import type {
     MapBuilderSetData,
     MapBuilderWallsSyncData,
 } from "./api";
+import { handlePickLockResult } from "./pickLock";
+import type { PickLockResult } from "./pickLock";
 import { handleWallsSync } from "./walls";
 
 import { mapBuilderSystem } from ".";
@@ -31,3 +33,9 @@ socket.on("MapBuilder.Editing.Set", (data: MapBuilderEditingData) =>
 socket.on("MapBuilder.Published", (data: MapBuilderPublishedData) => mapBuilderSystem.applyPublished(data));
 
 socket.on("MapBuilder.Walls.Sync", async (data: MapBuilderWallsSyncData) => await handleWallsSync(data));
+
+socket.on("MapBuilder.Door.Unlocked", (data: { floor: string; key: string }) =>
+    mapBuilderSystem.markDoorUnlocked(data.floor, data.key),
+);
+
+socket.on("MapBuilder.PickLock.Result", (data: PickLockResult) => handlePickLockResult(data));

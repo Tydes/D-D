@@ -13,6 +13,8 @@ Draft vs published:
 import base64
 import json
 import re
+import secrets
+import time
 from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
@@ -40,6 +42,11 @@ MAX_STYLE = 255
 EDGE_KEY_RE = re.compile(r"^-?\d{1,5},-?\d{1,5},[hv]$")
 EDGE_KINDS = {"wall", "door", "window"}
 MAX_WALL_SHAPES = 5_000  # per sync message
+DEFAULT_LOCK_DC = 15
+PICK_LOCK_COOLDOWN = 5.0  # seconds between attempts by one player on one door
+
+# (player id, door uuid) -> time of the last pick lock attempt
+_last_pick_attempt: dict[tuple[int, str], float] = {}
 
 _shape_adapter: TypeAdapter[ApiShape] = TypeAdapter(ApiShape)
 
@@ -123,6 +130,9 @@ def _validate_edge_changes(raw: Any) -> list[Any] | None:
             clean: dict[str, Any] = {"kind": value["kind"]}
             if isinstance(value.get("locked"), bool):
                 clean["locked"] = value["locked"]
+            dc = value.get("dc")
+            if isinstance(dc, int) and not isinstance(dc, bool) and 1 <= dc <= 40:
+                clean["dc"] = dc
             value = clean
         out.append([c[0], value])
     return out
@@ -355,3 +365,93 @@ async def sync_walls(sid: str, raw_data: Any):
                 },
                 room=psid,
             )
+
+
+# ---------------------------------------------------------------- pick lock
+
+UNLOCKED_PERMISSIONS = {"enabled": ["default"], "request": [], "disabled": []}
+
+
+def _unlock_edge(edges_json: str, key: str) -> str:
+    edges: dict[str, Any] = json.loads(edges_json)
+    edge = edges.get(key)
+    if isinstance(edge, dict) and edge.get("kind") == "door":
+        edge["locked"] = False
+    return json.dumps(edges, separators=(",", ":"))
+
+
+@sio.on("MapBuilder.PickLock", namespace=GAME_NS)
+@auth.login_required(app, sio, "game")
+async def pick_lock(sid: str, raw_data: Any):
+    """
+    A player tries to pick a locked Map Builder door. The server rolls (so results can't be faked),
+    compares with the door's DC, and on success unlocks the door for everyone.
+    raw_data: {"door": uuid, "modifier": int}
+    """
+    from .shape.options import set_options_deep
+
+    pr: PlayerRoom = game_state.get(sid)
+    if not isinstance(raw_data, dict) or not isinstance(raw_data.get("door"), str):
+        return
+    modifier = raw_data.get("modifier", 0)
+    if not isinstance(modifier, int) or isinstance(modifier, bool):
+        modifier = 0
+    modifier = max(-5, min(20, modifier))
+
+    shape = Shape.get_or_none(Shape.uuid == raw_data["door"])
+    if shape is None or shape.layer is None:
+        return
+    tag = _parse_options(shape.options).get("mapBuilder")
+    if not isinstance(tag, dict) or tag.get("kind") != "door" or not isinstance(tag.get("key"), str):
+        logger.warning(f"{pr.player.name} tried to pick a lock on a shape that isn't a Map Builder door")
+        return
+    floor = shape.layer.floor
+    if floor.location != pr.active_location:
+        return
+    grid = FloorGrid.get_or_none(FloorGrid.floor == floor)
+    if grid is None:
+        return
+    edge = json.loads(grid.published_edges).get(tag["key"])
+    if not isinstance(edge, dict) or edge.get("kind") != "door" or not edge.get("locked", False):
+        return  # not locked (any more)
+
+    attempt_key = (pr.player.id, str(shape.uuid))
+    now = time.monotonic()
+    if now - _last_pick_attempt.get(attempt_key, 0.0) < PICK_LOCK_COOLDOWN:
+        return
+    _last_pick_attempt[attempt_key] = now
+
+    dc = edge.get("dc", DEFAULT_LOCK_DC)
+    if not isinstance(dc, int):
+        dc = DEFAULT_LOCK_DC
+    roll = secrets.randbelow(20) + 1
+    total = roll + modifier
+    success = total >= dc
+
+    if success:
+        with db.atomic():
+            grid.published_edges = _unlock_edge(grid.published_edges, tag["key"])
+            grid.edges = _unlock_edge(grid.edges, tag["key"])
+            grid.save()
+            set_options_deep(shape, "door", "permissions", UNLOCKED_PERMISSIONS)
+        room = pr.active_location.get_path()
+        await _send_game(
+            "Shape.Options.Door.Permissions.Set",
+            {"shape": str(shape.uuid), "value": UNLOCKED_PERMISSIONS},
+            room=room,
+        )
+        await _send_game("MapBuilder.Door.Unlocked", {"floor": floor.name, "key": tag["key"]}, room=room)
+
+    result = {
+        "player": pr.player.name,
+        "door": str(shape.uuid),
+        "roll": roll,
+        "modifier": modifier,
+        "total": total,
+        "success": success,
+    }
+    # The player doesn't learn the DC; DMs do
+    await _send_game("MapBuilder.PickLock.Result", result, room=sid)
+    for psid, tpr in game_state.get_t(active_location=pr.active_location):
+        if tpr.role == Role.DM and psid != sid:
+            await _send_game("MapBuilder.PickLock.Result", {**result, "dc": dc}, room=psid)

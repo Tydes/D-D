@@ -202,6 +202,19 @@ class MapBuilderSystem {
         this.refreshUi();
     }
 
+    /** A door was unlocked by a successful Pick lock roll (handled by the server). */
+    markDoorUnlocked(floorName: string, key: string): void {
+        const grid = this.getGrid(floorName);
+        for (const data of [grid.draft, grid.published]) {
+            const edge = data.edges.get(key);
+            if (edge?.kind === "door" && edge.locked === true) {
+                data.applyEdges([[key, { ...edge, locked: false }]]);
+            }
+        }
+        this.invalidate(floorName);
+        this.refreshUi();
+    }
+
     applyPublished(data: MapBuilderPublishedData): void {
         const grid = this.getGrid(data.floor);
         grid.published.loadCells(data.publishedCells);

@@ -91,6 +91,7 @@ export function corridorCells(a: Cell, b: Cell, width: 1 | 2, verticalFirst: boo
 export interface EdgeFeature {
     kind: "wall" | "door" | "window";
     locked?: boolean;
+    dc?: number;
 }
 
 /** The two cells on either side of an edge. */
@@ -116,7 +117,7 @@ export function edgeNeighbours(key: string): [Cell, Cell] {
  * - The edge must touch floor, otherwise there's nothing to put a door in.
  * - Clicking an edge that already has this feature removes it again: a boundary edge goes back to a
  *   plain wall (no override needed), an edge between two floor squares goes back to a dividing wall.
- * - Shift-clicking an existing door toggles its lock.
+ * - Shift-clicking an existing door toggles its lock; locking uses `dc` as the Pick lock difficulty.
  */
 export function clickEdgeFeature(
     key: string,
@@ -124,6 +125,7 @@ export function clickEdgeFeature(
     current: EdgeFeature | undefined,
     isFloor: (x: number, y: number) => boolean,
     toggleLock: boolean,
+    dc = 15,
 ): EdgeFeature | null | undefined {
     const [a, b] = edgeNeighbours(key);
     const floorA = isFloor(a[0], a[1]);
@@ -132,7 +134,7 @@ export function clickEdgeFeature(
 
     if (toggleLock) {
         if (kind !== "door" || current?.kind !== "door") return undefined;
-        return { kind: "door", locked: !(current.locked ?? false) };
+        return current.locked === true ? { kind: "door", locked: false } : { kind: "door", locked: true, dc };
     }
     if (current?.kind === kind) {
         return floorA && floorB ? { kind: "wall" } : null;

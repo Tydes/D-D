@@ -5,10 +5,11 @@ import { useI18n } from "vue-i18n";
 import { GridType } from "../../../core/grid";
 import { mapBuilderSystem } from "../../mapBuilder";
 import type { CellChange } from "../../mapBuilder/grid";
-import type { MapBuilderMode } from "../../mapBuilder/state";
+import type { LightPreset, MapBuilderMode } from "../../mapBuilder/state";
 import { ToolName } from "../../models/tools";
 import { floorState } from "../../systems/floors/state";
 import { gameSystem } from "../../systems/game";
+import { locationSettingsSystem } from "../../systems/settings/location";
 import { locationSettingsState } from "../../systems/settings/location/state";
 import { activateTool } from "../../tools/tools";
 import { mapBuilderTool } from "../../tools/variants/mapBuilder";
@@ -30,7 +31,33 @@ const modes: { value: MapBuilderMode; icon: string; key: string }[] = [
     { value: "wall", icon: "grip-lines", key: "W" },
     { value: "door", icon: "door-open", key: "D" },
     { value: "window", icon: "window-maximize", key: "G" },
+    { value: "light", icon: "lightbulb", key: "L" },
 ];
+
+const presets: { value: LightPreset; icon: string }[] = [
+    { value: "candle", icon: "fire" },
+    { value: "torch", icon: "fire" },
+    { value: "lantern", icon: "lightbulb" },
+];
+
+// Location lighting switches, shown in Light mode (the same settings as in the location settings dialog)
+const darkness = computed({
+    get: () => locationSettingsState.reactive.fullFow.value,
+    set: (v: boolean) => locationSettingsSystem.setFullFow(v, locationSettingsState.raw.activeLocation, true),
+});
+const lineOfSight = computed({
+    get: () => locationSettingsState.reactive.fowLos.value,
+    set: (v: boolean) => locationSettingsSystem.setFowLos(v, locationSettingsState.raw.activeLocation, true),
+});
+const daylight = computed({
+    get: () => locationSettingsState.reactive.ambientLight.value,
+    set: (v: boolean) => locationSettingsSystem.setAmbientLight(v, locationSettingsState.raw.activeLocation, true),
+});
+
+function setLockDc(event: Event): void {
+    const value = Number.parseInt((event.target as HTMLInputElement).value, 10);
+    if (Number.isFinite(value)) state.lockDc = Math.min(40, Math.max(1, value));
+}
 
 function bake(): void {
     if (floorName.value === undefined || state.baking) return;
@@ -95,6 +122,47 @@ function fillTest(): void {
                     {{ w }}
                 </button>
             </div>
+
+            <div v-if="state.mode === 'door'" class="mb-row">
+                <label for="mb-lock-dc">{{ t("game.ui.tools.MapBuilderTool.lock_dc") }}</label>
+                <input
+                    id="mb-lock-dc"
+                    class="mb-number"
+                    type="number"
+                    min="1"
+                    max="40"
+                    :value="state.lockDc"
+                    @change="setLockDc"
+                    @keydown.stop
+                />
+            </div>
+
+            <template v-if="state.mode === 'light'">
+                <div class="mb-row">
+                    <button
+                        v-for="preset of presets"
+                        :key="preset.value"
+                        class="mb-small"
+                        :class="{ 'mb-mode-active': state.lightPreset === preset.value }"
+                        @click="state.lightPreset = preset.value"
+                    >
+                        <font-awesome-icon :icon="preset.icon" />
+                        {{ t(`game.ui.tools.MapBuilderTool.preset_${preset.value}`) }}
+                    </button>
+                </div>
+                <label class="mb-toggle">
+                    <input v-model="darkness" type="checkbox" />
+                    <span>{{ t("game.ui.tools.MapBuilderTool.darkness") }}</span>
+                </label>
+                <label class="mb-toggle">
+                    <input v-model="lineOfSight" type="checkbox" />
+                    <span>{{ t("game.ui.tools.MapBuilderTool.line_of_sight") }}</span>
+                </label>
+                <label class="mb-toggle" :class="{ 'mb-disabled': !darkness }">
+                    <input v-model="daylight" type="checkbox" :disabled="!darkness" />
+                    <span>{{ t("game.ui.tools.MapBuilderTool.daylight") }}</span>
+                </label>
+            </template>
 
             <div class="mb-hint">{{ t(`game.ui.tools.MapBuilderTool.${state.mode}_hint`) }}</div>
 
@@ -200,6 +268,35 @@ button {
 
 .mb-small {
     padding: 0.15rem 0.5rem;
+}
+
+.mb-number {
+    width: 4rem !important;
+}
+
+.mb-toggle {
+    // Override the app's global label grid styling
+    display: flex !important;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.9em;
+    text-align: left;
+
+    input {
+        // A global style makes inputs full width
+        width: auto !important;
+        flex: none;
+        margin: 0;
+    }
+
+    span {
+        flex: 1;
+    }
+}
+
+.mb-disabled {
+    opacity: 0.5;
 }
 
 .mb-hint {
