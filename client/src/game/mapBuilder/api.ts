@@ -1,7 +1,7 @@
 import type { ApiShape } from "../../apiTypes";
 import { socket } from "../api/socket";
 
-import type { CellChange, EdgeChange, ServerCells, ServerEdges } from "./grid";
+import type { CellChange, EdgeChange, FloorSettings, ServerCells, ServerEdges } from "./grid";
 
 // ---- payloads (kept in sync with server/src/api/socket/map_builder.py)
 
@@ -11,6 +11,9 @@ export interface MapBuilderSetData {
     publishedCells: ServerCells;
     publishedEdges: ServerEdges;
     editing: boolean;
+    settings?: FloorSettings;
+    /** Only sent to players: the squares this player has explored */
+    explored?: ServerCells;
     // only sent to the DM
     cells?: ServerCells;
     edges?: ServerEdges;
@@ -66,4 +69,17 @@ export function sendBake(floor: string): void {
 
 export function sendWallsSync(data: MapBuilderWallsSyncData): void {
     socket.emit("MapBuilder.Walls.Sync", data);
+}
+
+export function sendExplored(floor: string, cells: [number, number][]): void {
+    if (cells.length === 0) return;
+    socket.emit("MapBuilder.Explored.Add", { floor, cells });
+}
+
+export function sendExploredReset(floor: string): void {
+    socket.emit("MapBuilder.Explored.Reset", { floor });
+}
+
+export function sendSettings(floor: string, settings: FloorSettings): void {
+    socket.emit("MapBuilder.Settings.Set", { floor, settings });
 }

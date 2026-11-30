@@ -755,7 +755,7 @@
                     "door_hint": "Click a wall to add a door, click it again to remove it. Shift-click a door to lock it with the DC above, or to unlock it. Players can try to pick a locked door (d20 + their bonus) or ask you to open it.",
                     "window_hint": "Click a wall to add a window: it blocks movement but not sight. Click it again to remove it.",
                     "light": "Light",
-                    "light_hint": "Click a square to place the chosen light. Click a light (gold marker) to remove it. Daylight lights everything outside closed walls; rooms stay dark until a door or window lets light in.",
+                    "light_hint": "Click a square to place the chosen light. Click a light (gold marker) to remove it. Daylight lights everything outside closed walls; rooms stay dark until a door or window lets light in. With Darkness on, players remember rooms they've seen (shown dimmed, without tokens).",
                     "preset_candle": "Candle (5 ft)",
                     "preset_torch": "Torch (20 ft)",
                     "preset_lantern": "Lantern (30 ft)",
@@ -772,7 +772,12 @@
                     "pick_success": "You rolled {roll}: the lock clicks open!",
                     "pick_fail": "You rolled {roll}: the lock holds.",
                     "pick_dm_success": "{player} picked a lock: {roll} vs DC {dc}. Unlocked.",
-                    "pick_dm_fail": "{player} tried to pick a lock: {roll} vs DC {dc}. Failed."
+                    "pick_dm_fail": "{player} tried to pick a lock: {roll} vs DC {dc}. Failed.",
+                    "sun_shadows": "Sun shadows",
+                    "shadow_direction": "Shadows point",
+                    "shadow_length": "Shadow length",
+                    "reset_explored": "Players forget explored rooms",
+                    "reset_explored_confirm": "Make every player forget the rooms they've explored on this floor?"
                 }
             },
             "ui": {
