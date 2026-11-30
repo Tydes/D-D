@@ -14,6 +14,7 @@ import {
 import type { ILayer } from "../../interfaces/layer";
 import type { IGridLayer } from "../../interfaces/layers/grid";
 import { recalculateZIndices } from "../../layers/floor";
+import { grids as mapBuilderGrids } from "../../mapBuilder/state";
 import { LayerName } from "../../models/floor";
 import type { Floor, FloorId, FloorIndex, FloorType } from "../../models/floor";
 import { renderingState } from "../../rendering/state";
@@ -121,6 +122,14 @@ class FloorSystem implements System {
 
     renameFloor(index: FloorIndex, name: string, sync: boolean): void {
         if (raw.floors[index] === undefined) return;
+
+        // Map Builder grids are looked up by floor name on the client, so move the entry along
+        const oldName = raw.floors[index].name;
+        const grid = mapBuilderGrids.get(oldName);
+        if (grid !== undefined && oldName !== name) {
+            mapBuilderGrids.delete(oldName);
+            mapBuilderGrids.set(name, grid);
+        }
 
         $.floors[index]!.name = name;
         if (index === floorState.raw.floorIndex) this.invalidateAllFloors();

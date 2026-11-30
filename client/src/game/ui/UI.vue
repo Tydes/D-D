@@ -18,11 +18,11 @@ import RulePopover from "./compendium/RulePopover.vue";
 import DefaultContext from "./contextmenu/DefaultContext.vue";
 import ShapeContext from "./contextmenu/ShapeContext.vue";
 import { showDefaultContextMenu, showShapeContextMenu } from "./contextmenu/state";
-import Floors from "./Floors.vue";
 import LocationBar from "./menu/LocationBar.vue";
 import MenuBar from "./menu/MenuBar.vue";
 import ModalStack from "./ModalStack.vue";
 import SelectionInfo from "./SelectionInfo.vue";
+import LayersPanel from "./shell/LayersPanel.vue";
 import TopBar from "./shell/TopBar.vue";
 import ZoomControl from "./shell/ZoomControl.vue";
 import UpdateToast from "./toasts/UpdateToast.vue";
@@ -149,10 +149,10 @@ function toggleMenu(): void {
             <div id="right-dock">
                 <SelectionInfo />
                 <div id="tool-dock"></div>
+                <LayersPanel />
             </div>
-            <div id="floor-and-chat">
+            <div id="chat-dock">
                 <Chat v-if="roomState.reactive.enableChat" />
-                <Floors />
             </div>
             <ZoomControl id="zoom" />
         </div>
@@ -221,7 +221,7 @@ function toggleMenu(): void {
     }
 }
 
-#floor-and-chat {
+#chat-dock {
     position: absolute;
     left: 0;
     bottom: 0;

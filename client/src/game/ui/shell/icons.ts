@@ -38,6 +38,13 @@ export const ICONS = {
     back: ["M19 12H5", "M12 19l-7-7 7-7"],
     check: ["M20 6L9 17l-5-5"],
     chevronRight: ["M9 6l6 6-6 6"],
+    chevronDown: ["M6 9l6 6 6-6"],
+    layers: ["M12 2l10 6-10 6L2 8z", "M2 16l10 6 10-6"],
+    token: ["M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M4 21a8 8 0 0 1 16 0"],
+    dmNotes: ["M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", "M9 12l2 2 4-4"],
+    fog: ["M3 10h13a3 3 0 1 0-3-3", "M3 14h17a3 3 0 1 1-3 3", "M3 18h8"],
+    more: ["M5 12h.01M12 12h.01M19 12h.01"],
+    grip: ["M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"],
 } as const;
 
 export type IconName = keyof typeof ICONS;
