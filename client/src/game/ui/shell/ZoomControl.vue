@@ -97,10 +97,57 @@ function onChange(event: Event): void {
         }
     }
 
+    // Drawn by hand so it looks the same in every browser and theme
     input[type="range"] {
+        appearance: none;
         width: 96px;
+        height: 16px;
         margin: 0 4px;
-        accent-color: var(--pa-primary);
+        padding: 0;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+
+        &::-webkit-slider-runnable-track {
+            height: 4px;
+            border-radius: 2px;
+            background-color: var(--pa-border);
+        }
+
+        &::-moz-range-track {
+            height: 4px;
+            border-radius: 2px;
+            background-color: var(--pa-border);
+        }
+
+        &::-moz-range-progress {
+            height: 4px;
+            border-radius: 2px;
+            background-color: var(--pa-primary);
+        }
+
+        &::-webkit-slider-thumb {
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            margin-top: -4px;
+            border: none;
+            border-radius: 50%;
+            background-color: var(--pa-primary);
+        }
+
+        &::-moz-range-thumb {
+            width: 12px;
+            height: 12px;
+            border: none;
+            border-radius: 50%;
+            background-color: var(--pa-primary);
+        }
+
+        &:focus-visible {
+            outline: solid 2px var(--pa-accent);
+            outline-offset: 2px;
+        }
     }
 }
 </style>
