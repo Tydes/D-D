@@ -164,8 +164,8 @@ const alerts = computed(() => {
                 <ToggleGroup
                     v-model="drawTool.state.selectedMode"
                     :options="arrToToggleGroup(modes, translationMapping.modes)"
-                    active-color="#82c8a0"
-                    color="white"
+                    active-color="var(--pa-primary)"
+                    color="var(--pa-panel-2)"
                     style="width: max-content"
                     :multi-select="false"
                 />
@@ -180,8 +180,8 @@ const alerts = computed(() => {
                     :options="visionBlocks.map((v) => ({ label: VisionBlock[v], value: v }))"
                     :disabled="drawTool.state.selectedMode !== 'normal'"
                     :multi-select="false"
-                    active-color="#82c8a0"
-                    color="white"
+                    active-color="var(--pa-primary)"
+                    color="var(--pa-panel-2)"
                     style="width: max-content"
                 />
             </div>
@@ -269,7 +269,11 @@ const alerts = computed(() => {
     left: -50px;
     bottom: 0;
 
-    background-color: white;
+    background-color: var(--pa-panel);
+    color: var(--pa-text);
+    border: solid 1px var(--pa-border);
+    border-radius: 8px;
+    overflow: hidden;
     font-size: 20px;
 
     .draw-category-option {
@@ -281,12 +285,14 @@ const alerts = computed(() => {
 
         &:hover {
             cursor: pointer;
-            background-color: #82c8a0;
+            background-color: var(--pa-primary);
+            color: var(--pa-on-primary);
         }
     }
 
     .draw-category-option-selected {
-        background-color: #82c8a0;
+        background-color: var(--pa-primary);
+        color: var(--pa-on-primary);
     }
 
     .draw-category-alert {
@@ -339,7 +345,7 @@ const alerts = computed(() => {
 
     .draw-select-option {
         padding: 6px;
-        border: solid 1px #82c8a0;
+        border: solid 1px var(--pa-primary);
         border-radius: 0;
         flex: 1 1;
         display: flex;
@@ -356,7 +362,8 @@ const alerts = computed(() => {
 
     .draw-select-option-selected,
     .draw-select-option:hover {
-        background-color: #82c8a0;
+        background-color: var(--pa-primary);
+        color: var(--pa-on-primary);
         cursor: pointer;
     }
 }
@@ -403,7 +410,8 @@ const alerts = computed(() => {
 
 .selection-box > div:hover,
 .selection-box-active {
-    background-color: #82c8a0;
+    background-color: var(--pa-primary);
+    color: var(--pa-on-primary);
     cursor: pointer;
 }
 </style>
@@ -424,7 +432,7 @@ const alerts = computed(() => {
     &:after {
         position: relative;
         width: 100%;
-        border-bottom: 1px solid #000;
+        border-bottom: 1px solid var(--pa-border);
         content: "";
         margin-right: -100%;
         margin-left: 10px;

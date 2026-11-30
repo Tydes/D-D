@@ -167,18 +167,11 @@ function toggleLoS(): void {
     right: 25px;
     display: flex;
     flex-direction: column;
+    color-scheme: var(--pa-color-scheme);
 
     * {
         user-select: none !important;
         -webkit-user-drag: none !important;
-    }
-
-    .tool-selected {
-        background-color: #82c8a0;
-    }
-
-    .tool-alert {
-        background-color: #ff7052;
     }
 
     > ul {
@@ -186,21 +179,11 @@ function toggleLoS(): void {
         list-style: none;
         padding: 0;
         margin: 0;
-        border: solid 1px cadetblue;
-        background-color: cadetblue;
+        border: solid 1px var(--pa-border);
+        background-color: var(--pa-panel);
         border-radius: 10px 10px 0 10px;
-
-        > li {
-            &:first-child {
-                border-left: solid 1px #82c8a0;
-                border-radius: 10px 0px 0px 10px;
-            }
-
-            &:nth-last-child(2) {
-                border-right: solid 1px #82c8a0;
-                border-radius: 0px 10px 10px 0px; /* Border radius needs to be two less than the actual border, otherwise there will be a gap */
-            }
-        }
+        overflow: hidden;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 
         #tool-mode {
             padding: 5px;
@@ -216,19 +199,19 @@ function toggleLoS(): void {
 
             > div {
                 margin: 0 0.5rem;
-                background-color: rgba(0, 0, 0, 0.25);
+                background-color: var(--pa-panel);
                 padding: 5px;
                 border-radius: 7px;
-                border: solid 2px white;
-                color: white;
+                border: solid 2px var(--pa-border);
+                color: var(--pa-muted);
 
                 &:hover {
                     cursor: pointer;
                 }
 
                 &.active {
-                    border-color: #39ff14;
-                    color: #39ff14;
+                    border-color: var(--pa-primary);
+                    color: var(--pa-primary);
                 }
 
                 &.disabled {
@@ -239,9 +222,13 @@ function toggleLoS(): void {
         }
 
         #tool-status-modes {
-            background-color: cadetblue;
+            background-color: var(--pa-panel);
+            color: var(--pa-text);
+            border: solid 1px var(--pa-border);
+            border-top: none;
             padding: 0.3em 0.75em;
             border-radius: 0 0 10px 10px;
+            cursor: pointer;
 
             span + span {
                 padding-left: 10px;
@@ -251,11 +238,10 @@ function toggleLoS(): void {
 }
 
 .tool {
-    background-color: #eee;
-    border-right: solid 1px #82c8a0;
+    border-right: solid 1px var(--pa-border);
 
     &:hover {
-        background-color: #82c8a0;
+        background-color: var(--pa-selected);
     }
 
     a {
@@ -264,16 +250,36 @@ function toggleLoS(): void {
         align-items: center;
         padding: 0.625rem;
         text-decoration: none;
+        color: var(--pa-text);
 
         > img {
             height: 2.5rem;
             width: 2.5rem;
+            filter: var(--pa-icon-filter);
         }
+    }
+
+    &.tool-selected {
+        background-color: var(--pa-primary);
+
+        a {
+            color: var(--pa-on-primary);
+            font-weight: 600;
+
+            > img {
+                filter: var(--pa-icon-filter-on-primary);
+            }
+        }
+    }
+
+    &.tool-alert {
+        background-color: #ff7052;
     }
 }
 </style>
 
 <style lang="scss">
+// Shared look for every tool's option panel (bottom right).
 .tool-detail {
     position: absolute;
 
@@ -281,14 +287,36 @@ function toggleLoS(): void {
     right: 25px;
     padding: 1rem;
 
-    border: solid 1px #2b2b2b;
+    border: solid 1px var(--pa-border);
     border-radius: 1rem;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
 
-    background-color: white;
+    background-color: var(--pa-panel);
+    color: var(--pa-text);
+    color-scheme: var(--pa-color-scheme);
 
     input {
         width: 100%;
         box-sizing: border-box;
+    }
+
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+    select,
+    textarea {
+        background-color: var(--pa-panel-2);
+        color: var(--pa-text);
+        border: solid 1px var(--pa-border);
+        border-radius: 4px;
+    }
+
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="range"] {
+        accent-color: var(--pa-primary);
+    }
+
+    a {
+        color: var(--pa-accent-text);
     }
 }
 </style>

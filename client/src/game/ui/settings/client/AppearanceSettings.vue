@@ -3,6 +3,7 @@ import { useI18n } from "vue-i18n";
 
 import ColourPicker from "../../../../core/components/ColourPicker.vue";
 import LanguageSelect from "../../../../core/components/LanguageSelect.vue";
+import { activeThemeId, setTheme, THEMES } from "../../../../core/theme";
 import { GridModeLabelFormat } from "../../../systems/settings/players/models";
 
 import OverrideReset from "./OverrideReset.vue";
@@ -29,6 +30,33 @@ const useToolIcons = useClientSettings("useToolIcons");
             <div>
                 <div><LanguageSelect id="languageSelect" /></div>
             </div>
+        </div>
+        <div class="spanrow header">{{ t("game.ui.settings.client.AppearanceSettings.theme") }}</div>
+        <div class="spanrow theme-hint">{{ t("game.ui.settings.client.AppearanceSettings.theme_hint") }}</div>
+        <div class="spanrow theme-grid" role="radiogroup">
+            <button
+                v-for="theme of THEMES"
+                :key="theme.id"
+                type="button"
+                role="radio"
+                class="theme-card"
+                :class="{ 'theme-card-active': activeThemeId === theme.id }"
+                :aria-checked="activeThemeId === theme.id"
+                :title="theme.description"
+                @click="setTheme(theme.id)"
+            >
+                <span class="theme-preview" :style="{ backgroundColor: theme.colours.bg }">
+                    <span
+                        class="theme-preview-panel"
+                        :style="{ backgroundColor: theme.colours.panel, borderColor: theme.colours.border }"
+                    >
+                        <span class="theme-preview-bar" :style="{ backgroundColor: theme.colours.primary }"></span>
+                        <span class="theme-preview-line" :style="{ backgroundColor: theme.colours.muted }"></span>
+                        <span class="theme-preview-dot" :style="{ backgroundColor: theme.colours.accent }"></span>
+                    </span>
+                </span>
+                <span class="theme-name">{{ theme.name }}</span>
+            </button>
         </div>
         <div class="spanrow header">{{ t("game.ui.settings.client.AppearanceSettings.toolbars") }}</div>
         <div class="row">
@@ -123,7 +151,7 @@ const useToolIcons = useClientSettings("useToolIcons");
     </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 /* Force higher specificity without !important abuse */
 .panel.restore-panel {
     min-width: 20vw;
@@ -139,6 +167,84 @@ label {
 .restore-panel .row.overwritten * {
     color: #7c253e;
     font-weight: bold;
+}
+
+.theme-hint {
+    font-size: 0.9em;
+    opacity: 0.8;
+}
+
+.theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 0.6rem;
+    margin-bottom: 0.5rem;
+}
+
+.theme-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.4rem;
+    border: solid 2px transparent;
+    border-radius: 10px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 0.85em;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+        border-color: var(--pa-border, #ccc);
+    }
+
+    &.theme-card-active {
+        border-color: var(--pa-primary, #82c8a0);
+    }
+}
+
+.theme-preview {
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    height: 3.6rem;
+    padding: 0.4rem;
+    border-radius: 6px;
+    box-sizing: border-box;
+}
+
+.theme-preview-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 65%;
+    padding: 0.3rem;
+    border: solid 1px;
+    border-radius: 4px;
+    box-sizing: border-box;
+}
+
+.theme-preview-bar {
+    height: 0.45rem;
+    border-radius: 3px;
+}
+
+.theme-preview-line {
+    height: 0.25rem;
+    width: 70%;
+    border-radius: 2px;
+    opacity: 0.7;
+}
+
+.theme-preview-dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+}
+
+.theme-name {
+    font-weight: 600;
 }
 
 .panel input[type="number"] {

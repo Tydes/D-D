@@ -75,7 +75,9 @@ function attach(): void {
     padding: 2rem;
     border-radius: 1rem;
 
-    background-color: white;
+    background-color: var(--pa-panel);
+    color: var(--pa-text);
+    border: solid 1px var(--pa-border);
 
     header {
         margin-bottom: 1rem;

@@ -607,8 +607,9 @@ function fillTest(): void {
 }
 
 button {
-    border: solid 1px #82c8a0;
-    background-color: white;
+    border: solid 1px var(--pa-border);
+    background-color: var(--pa-panel-2);
+    color: var(--pa-text);
     border-radius: 6px;
     padding: 0.3rem 0.6rem;
     cursor: pointer;
@@ -617,7 +618,8 @@ button {
     gap: 0.35rem;
 
     &:hover:not(:disabled) {
-        background-color: #e7f5ec;
+        background-color: var(--pa-selected);
+        border-color: var(--pa-primary);
     }
 
     &:disabled {
@@ -633,8 +635,9 @@ button {
 }
 
 .mb-mode-active {
-    background-color: #82c8a0 !important;
-    color: white;
+    background-color: var(--pa-primary) !important;
+    border-color: var(--pa-primary) !important;
+    color: var(--pa-on-primary);
 }
 
 .mb-row {
@@ -697,7 +700,7 @@ button {
         width: 2.4rem;
         height: 2.4rem;
         border-radius: 4px;
-        border: solid 1px #ccc;
+        border: solid 1px var(--pa-border);
     }
 
     .mb-swatch-icon {
@@ -710,8 +713,8 @@ button {
 
 .mb-swatch-active {
     border-width: 2px;
-    border-color: #4a9a6c;
-    background-color: #e7f5ec;
+    border-color: var(--pa-primary);
+    background-color: var(--pa-selected);
 }
 
 .mb-stamps {
@@ -771,17 +774,17 @@ button {
 
 .mb-hint {
     font-size: 0.9em;
-    color: #444;
+    color: var(--pa-muted);
 }
 
 .mb-status {
     font-size: 0.9em;
     padding: 0.3rem 0.5rem;
     border-radius: 6px;
-    background-color: #e7f5ec;
+    background-color: var(--pa-selected);
 
     &.mb-status-editing {
-        background-color: #fff3d6;
+        background-color: var(--pa-warning-bg);
     }
 }
 
@@ -792,12 +795,13 @@ button {
 }
 
 .mb-primary {
-    background-color: #82c8a0;
-    color: white;
+    background-color: var(--pa-primary);
+    border-color: var(--pa-primary);
+    color: var(--pa-on-primary);
     font-weight: bold;
 
     &:hover:not(:disabled) {
-        background-color: #6bb38a;
+        background-color: var(--pa-primary-hover);
     }
 }
 
@@ -805,11 +809,11 @@ button {
     display: flex;
     flex-direction: column;
     font-size: 0.8em;
-    color: #666;
+    color: var(--pa-muted);
 }
 
 .mb-dev {
-    border-top: dashed 1px #ccc;
+    border-top: dashed 1px var(--pa-border);
     padding-top: 0.3rem;
     font-size: 0.8em;
     display: flex;
