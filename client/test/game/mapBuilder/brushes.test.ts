@@ -98,8 +98,15 @@ describe("Map Builder door and window clicks", () => {
         expect(clickEdgeFeature("1,0,h", "door", { kind: "door" }, isFloor, true)).toEqual({
             kind: "door",
             locked: true,
+            dc: 15,
         });
-        expect(clickEdgeFeature("1,0,h", "door", { kind: "door", locked: true }, isFloor, true)).toEqual({
+        // Locking uses the DC chosen in the toolbar
+        expect(clickEdgeFeature("1,0,h", "door", { kind: "door" }, isFloor, true, 18)).toEqual({
+            kind: "door",
+            locked: true,
+            dc: 18,
+        });
+        expect(clickEdgeFeature("1,0,h", "door", { kind: "door", locked: true, dc: 18 }, isFloor, true)).toEqual({
             kind: "door",
             locked: false,
         });

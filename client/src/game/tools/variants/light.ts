@@ -275,7 +275,14 @@ class LightTool extends Tool implements ITool {
     // ---- LIGHTS ----
     // always placed on the token layer to en sure colours are setup correctly
 
-    private placeLight(gp: GlobalPoint, floodLight: boolean): void {
+    /**
+     * Place a light source. Also used by the Map Builder's light presets, which pass their own settings.
+     */
+    placeLight(
+        gp: GlobalPoint,
+        floodLight: boolean,
+        presetSettings?: { brightRadius: number; dimRadius: number; colour: string; angle: number },
+    ): void {
         const layer = floorSystem.getLayer(floorState.currentFloor.value!, LayerName.Tokens);
         if (layer === undefined) return;
 
@@ -286,13 +293,13 @@ class LightTool extends Tool implements ITool {
                   colour: "rgba(0, 0, 0, 0)",
                   angle: 360,
               }
-            : this.state.pointLight.create;
+            : (presetSettings ?? this.state.pointLight.create);
 
         const iconName: IconName = floodLight ? "sun" : "lightbulb";
         const shape = new FontAwesomeIcon(
             { prefix: "fas", iconName },
             gp,
-            (this.state.mode === LightMode.Ambient ? 2 : 1) * CURSOR_ICON_SIZE,
+            (floodLight ? 2 : 1) * CURSOR_ICON_SIZE,
             {
                 isSnappable: false,
                 strokeWidth: 15,
@@ -449,7 +456,8 @@ class LightTool extends Tool implements ITool {
         }
     }
 
-    private findShapeAt(gp: GlobalPoint): { shape: IShape; mode: LightMode } | undefined {
+    /** The light-tool shape (light, flood light or barrier) under a point. Also used by the Map Builder. */
+    findShapeAt(gp: GlobalPoint): { shape: IShape; mode: LightMode } | undefined {
         const floor = floorState.currentFloor.value;
         if (!floor) return undefined;
 

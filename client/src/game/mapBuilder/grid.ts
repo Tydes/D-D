@@ -16,6 +16,8 @@ export const CHUNK_SIZE = 16;
 export interface EdgeValue {
     kind: EdgeKind;
     locked?: boolean;
+    /** Lock difficulty for the Pick lock roll (doors only). */
+    dc?: number;
 }
 
 export interface ServerCells {
@@ -153,7 +155,7 @@ export function parseCell(key: string): [number, number] {
 export function edgeEquals(a: EdgeValue | undefined | null, b: EdgeValue | undefined | null): boolean {
     if (a === undefined || a === null) return b === undefined || b === null;
     if (b === undefined || b === null) return false;
-    return a.kind === b.kind && (a.locked ?? false) === (b.locked ?? false);
+    return a.kind === b.kind && (a.locked ?? false) === (b.locked ?? false) && a.dc === b.dc;
 }
 
 function decodeBase64(encoded: string): Uint8Array {

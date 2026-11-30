@@ -29,6 +29,7 @@ import { calculateDelta } from "../../../drag";
 import { getGlobalId, getShape } from "../../../id";
 import { getLocalPointFromEvent } from "../../../input/mouse";
 import type { IShape } from "../../../interfaces/shape";
+import { isMapBuilderDoor, showPickLockPrompt } from "../../../mapBuilder/pickLock";
 import { LayerName } from "../../../models/floor";
 import { ToolMode, ToolName } from "../../../models/tools";
 import type { ISelectTool, ToolFeatures, ToolPermission } from "../../../models/tools";
@@ -274,6 +275,11 @@ class SelectTool extends Tool implements ISelectTool {
                 return;
             } else {
                 if (doorSystem.canUse(_.hoveredDoor, playerSystem.getCurrentPlayerId()!) === Access.Request) {
+                    // Locked Map Builder doors offer a Pick lock roll as well as asking the DM
+                    if (isMapBuilderDoor(_.hoveredDoor)) {
+                        showPickLockPrompt(_.hoveredDoor);
+                        return;
+                    }
                     toast.info("Request to open door sent", {
                         position: POSITION.TOP_RIGHT,
                     });

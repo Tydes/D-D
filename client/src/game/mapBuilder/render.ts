@@ -7,6 +7,7 @@
  */
 
 import type { FloorId } from "../models/floor";
+import { LayerName } from "../models/floor";
 import { floorSystem } from "../systems/floors";
 import { gameState } from "../systems/game/state";
 import { positionState } from "../systems/position/state";
@@ -16,7 +17,7 @@ import type { GridLayerData } from "./grid";
 import type { CellChange, EdgeChange } from "./grid";
 import { traceOutline } from "./outline";
 import type { EdgeSegment, WallPolyline } from "./outline";
-import { grids } from "./state";
+import { grids, mapBuilderState } from "./state";
 import { CELL, getDoorStates } from "./walls";
 
 // Phase 1 uses one plain style; Phase 4 adds selectable floor and wall styles.
@@ -159,7 +160,13 @@ function edgeRect(ctx: CanvasRenderingContext2D, seg: EdgeSegment, along: number
     ctx.rect(cx - w / 2, cy - h / 2, w, h);
 }
 
-function drawDoor(ctx: CanvasRenderingContext2D, seg: EdgeSegment, open: boolean, showLock: boolean): void {
+function drawDoor(
+    ctx: CanvasRenderingContext2D,
+    seg: EdgeSegment,
+    open: boolean,
+    showLock: boolean,
+    dc: number | undefined,
+): void {
     const [[x1, y1], [x2, y2]] = seg.points;
     ctx.lineWidth = 0.04 * CELL;
     ctx.strokeStyle = WALL_COLOUR;
@@ -197,6 +204,46 @@ function drawDoor(ctx: CanvasRenderingContext2D, seg: EdgeSegment, open: boolean
         ctx.beginPath();
         ctx.arc(cx, cy, 0.1 * CELL, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+        if (dc !== undefined) {
+            // The Pick lock difficulty, for the DM only
+            ctx.font = `bold ${0.28 * CELL}px sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.lineWidth = 0.08 * CELL;
+            ctx.strokeStyle = "white";
+            const horizontal = y1 === y2;
+            const tx = horizontal ? cx : cx + 0.32 * CELL;
+            const ty = horizontal ? cy - 0.32 * CELL : cy;
+            ctx.strokeText(`DC ${dc}`, tx, ty);
+            ctx.fillStyle = WALL_COLOUR;
+            ctx.fillText(`DC ${dc}`, tx, ty);
+        }
+    }
+}
+
+/** While placing lights, show where every light is (they're invisible otherwise) so they can be clicked to remove. */
+function drawLightMarkers(ctx: CanvasRenderingContext2D, floorId: FloorId): void {
+    const floor = floorSystem.getFloor({ id: floorId }, false);
+    if (floor === undefined) return;
+    const layer = floorSystem.getLayer(floor, LayerName.Tokens);
+    if (layer === undefined) return;
+    for (const shape of layer.getShapes({ onlyInView: false })) {
+        if (shape.options.lightShape !== true) continue;
+        const c = shape.center;
+        ctx.fillStyle = LOCK_COLOUR;
+        ctx.strokeStyle = WALL_COLOUR;
+        ctx.lineWidth = 0.05 * CELL;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, 0.22 * CELL, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            ctx.moveTo(c.x + Math.cos(a) * 0.3 * CELL, c.y + Math.sin(a) * 0.3 * CELL);
+            ctx.lineTo(c.x + Math.cos(a) * 0.42 * CELL, c.y + Math.sin(a) * 0.42 * CELL);
+        }
         ctx.stroke();
     }
 }
@@ -257,7 +304,8 @@ export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId):
     for (const door of geometry.doors) {
         const state = doorStates.get(door.key);
         const locked = state?.locked ?? data.edges.get(door.key)?.locked ?? false;
-        drawDoor(ctx, door, state?.open ?? false, locked && gameState.raw.isDm);
+        const dc = locked ? (data.edges.get(door.key)?.dc ?? 15) : undefined;
+        drawDoor(ctx, door, state?.open ?? false, locked && gameState.raw.isDm, dc);
     }
     for (const win of geometry.windows) drawWindow(ctx, win);
 
@@ -276,6 +324,9 @@ export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId):
             ctx.lineTo(x2 * CELL, y2 * CELL);
             ctx.stroke();
         }
+    }
+    if (gameState.raw.isDm && mapBuilderState.toolActive && mapBuilderState.mode === "light") {
+        drawLightMarkers(ctx, floorId);
     }
     if (gameState.raw.isDm && preview.hoverEdge !== undefined) {
         const [x1, y1, x2, y2] = edgeSegment(preview.hoverEdge);
