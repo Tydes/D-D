@@ -11,7 +11,7 @@ import { initiativeSystem } from "../../systems/initiative";
 import type { InitiativeData } from "../../systems/initiative/models";
 import { initiativeState } from "../../systems/initiative/state";
 import { openInitiativeDialog } from "../../systems/initiative/ui";
-import { propertiesState } from "../../systems/properties/state";
+import { getProperties } from "../../systems/properties/state";
 
 import ShellIcon from "./ShellIcon.vue";
 
@@ -38,7 +38,8 @@ function canSee(actor: Actor): boolean {
 
 function nameOf(actor: Actor): string {
     if (actor.localId === undefined) return "?";
-    const props = propertiesState.reactive.data.get(actor.localId);
+    // The full store: the reactive copy only has selected tokens
+    const props = getProperties(actor.localId);
     if (props === undefined) return "?";
     if (props.nameVisible || accessSystem.hasAccessToReactive(actor.localId, "edit")) return props.name;
     return "?";
