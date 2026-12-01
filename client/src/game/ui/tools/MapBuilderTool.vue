@@ -42,14 +42,11 @@ import type { StampSelection } from "../../mapBuilder/state";
 import { BACKGROUND_STYLES, FLOOR_STYLES, WALL_STYLES, swatch } from "../../mapBuilder/textures";
 import type { BackgroundStyle, WallWidth } from "../../mapBuilder/textures";
 import { CELL } from "../../mapBuilder/walls";
-import { ToolName } from "../../models/tools";
 import { pickAsset } from "../../systems/assets/ui";
 import { floorSystem } from "../../systems/floors";
 import { floorState } from "../../systems/floors/state";
-import { gameSystem } from "../../systems/game";
 import { locationSettingsSystem } from "../../systems/settings/location";
 import { locationSettingsState } from "../../systems/settings/location/state";
-import { activateTool } from "../../tools/tools";
 import { mapBuilderTool } from "../../tools/variants/mapBuilder";
 
 const { t } = useI18n();
@@ -438,11 +435,6 @@ function setLockDc(event: Event): void {
     if (Number.isFinite(value)) state.lockDc = Math.min(40, Math.max(1, value));
 }
 
-function bake(): void {
-    if (floorName.value === undefined || state.baking) return;
-    void mapBuilderSystem.bake(floorName.value);
-}
-
 function edit(): void {
     if (floorName.value === undefined) return;
     mapBuilderSystem.setEditing(floorName.value, true);
@@ -452,11 +444,6 @@ function discard(): void {
     if (floorName.value === undefined) return;
     if (!window.confirm(t("game.ui.tools.MapBuilderTool.discard_confirm"))) return;
     mapBuilderSystem.discardDraft(floorName.value);
-}
-
-function previewAsPlayer(): void {
-    activateTool(ToolName.Select);
-    gameSystem.setFakePlayer(true);
 }
 
 function fillTest(): void {
@@ -975,27 +962,8 @@ function fillTest(): void {
                 {{ t(`game.ui.tools.MapBuilderTool.${state.mode}_hint`) }}
             </div>
 
-            <div class="mb-status" :class="{ 'mb-status-editing': state.editing }">
-                <template v-if="state.editing">
-                    {{ t("game.ui.tools.MapBuilderTool.editing") }}
-                    <template v-if="state.hasUnpublishedChanges">
-                        {{ t("game.ui.tools.MapBuilderTool.unpublished") }}
-                    </template>
-                </template>
-                <template v-else>{{ t("game.ui.tools.MapBuilderTool.published") }}</template>
-            </div>
-
+            <!-- Publishing lives in the top bar (status + Bake & publish) and View as player -->
             <div class="mb-actions">
-                <button
-                    class="mb-primary"
-                    :disabled="state.baking || (!state.editing && !state.hasUnpublishedChanges)"
-                    @click="bake"
-                >
-                    <font-awesome-icon icon="check-circle" />
-                    {{
-                        state.baking ? t("game.ui.tools.MapBuilderTool.baking") : t("game.ui.tools.MapBuilderTool.bake")
-                    }}
-                </button>
                 <button v-if="!state.editing" @click="edit">
                     <font-awesome-icon icon="pencil-alt" />
                     {{ t("game.ui.tools.MapBuilderTool.edit") }}
@@ -1003,10 +971,6 @@ function fillTest(): void {
                 <button v-else :disabled="!state.hasUnpublishedChanges" @click="discard">
                     <font-awesome-icon icon="rotate-left" />
                     {{ t("game.ui.tools.MapBuilderTool.discard") }}
-                </button>
-                <button :title="t('game.ui.tools.MapBuilderTool.preview_hint')" @click="previewAsPlayer">
-                    <font-awesome-icon icon="eye" />
-                    {{ t("game.ui.tools.MapBuilderTool.preview") }}
                 </button>
             </div>
 

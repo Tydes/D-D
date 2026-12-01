@@ -211,7 +211,10 @@
                     "no_markers": "No markers",
                     "client_settings": "My settings",
                     "no_characters": "No characters",
-                    "no_players": "No players connected"
+                    "no_players": "No players connected",
+                    "saved_views": "Saved views",
+                    "no_saved_views": "No saved views. Right-click a token → Add to saved views.",
+                    "delete_saved_view": "Remove saved view"
                 }
             },
             "NoteDialog": {
@@ -365,8 +368,8 @@
                     "move_front": "Move to front",
                     "delete_shapes": "Delete shapes",
                     "show_props": "Show properties",
-                    "remove_marker": "Remove marker",
-                    "set_marker": "Set marker",
+                    "remove_marker": "Remove from saved views",
+                    "set_marker": "Add to saved views",
                     "no_spawn_set_title": "Could not move shapes",
                     "no_spawn_set_text": "The destination has no spawn locations configured. Make sure to create at least one by using the context-menu in the destination location.",
                     "open_notes": "Open notes",
@@ -1055,7 +1058,8 @@
                 "PartyCard": {
                     "title": "Party",
                     "selected": "Selected",
-                    "focus_hint": "Played by {player}. Click to select and go to this token."
+                    "focus_hint": "Played by {player}. Click to select and go to this token.",
+                    "you": "You"
                 },
                 "sidebar": {
                     "label": "Sidebar",

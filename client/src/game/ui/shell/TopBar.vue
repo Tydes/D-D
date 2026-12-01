@@ -36,7 +36,9 @@ const floorName = computed(() => floorState.currentFloor.value?.name);
 // The Map Builder status follows the floor you're looking at
 watch(floorName, () => mapBuilderSystem.refreshUi());
 
-const showBuilderStatus = computed(() => isDm.value && mapBuilderState.editing);
+const showBuilderStatus = computed(
+    () => isDm.value && (mapBuilderState.editing || mapBuilderState.hasUnpublishedChanges),
+);
 const canBake = computed(
     () => !mapBuilderState.baking && (mapBuilderState.editing || mapBuilderState.hasUnpublishedChanges),
 );

@@ -80,7 +80,7 @@ export function getActiveTool(): ITool {
 export const toolGroups: ToolName[][] = [
     [ToolName.Select, ToolName.Pan],
     [ToolName.MapBuilder, ToolName.Draw, ToolName.Map, ToolName.Light, ToolName.Vision],
-    [ToolName.Ruler, ToolName.Spell, ToolName.Ping, ToolName.Dice],
+    [ToolName.Ruler, ToolName.Spell, ToolName.Ping],
 ];
 
 /**

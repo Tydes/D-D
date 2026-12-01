@@ -10,7 +10,6 @@ const { t } = useI18n();
 
 const effectVisibilityOptions = Object.values(InitiativeEffectMode);
 
-const openOnActivate = useClientSettings("initiativeOpenOnActivate");
 const cameraLock = useClientSettings("initiativeCameraLock");
 const visionLock = useClientSettings("initiativeVisionLock");
 const effectVisibility = useClientSettings("initiativeEffectVisibility");
@@ -22,11 +21,6 @@ function setEffectVisibility(event: Event): void {
 
 <template>
     <div class="panel restore-panel">
-        <div class="row">
-            <label for="openOnActivate">{{ t("game.ui.settings.client.InitiativeSettings.open_on_activate") }}</label>
-            <div><input id="openOnActivate" v-model="openOnActivate" type="checkbox" /></div>
-            <OverrideReset setting="initiativeOpenOnActivate" />
-        </div>
         <div class="row">
             <label for="cameraLock">{{ t("game.ui.settings.client.InitiativeSettings.camera_lock") }}</label>
             <div><input id="cameraLock" v-model="cameraLock" type="checkbox" /></div>
