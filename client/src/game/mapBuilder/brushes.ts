@@ -92,6 +92,7 @@ export interface EdgeFeature {
     kind: "wall" | "door" | "window";
     locked?: boolean;
     dc?: number;
+    secret?: boolean;
 }
 
 /** The two cells on either side of an edge. */
@@ -126,6 +127,7 @@ export function clickEdgeFeature(
     isFloor: (x: number, y: number) => boolean,
     toggleLock: boolean,
     dc = 15,
+    secret = false,
 ): EdgeFeature | null | undefined {
     const [a, b] = edgeNeighbours(key);
     const floorA = isFloor(a[0], a[1]);
@@ -136,8 +138,12 @@ export function clickEdgeFeature(
         if (kind !== "door" || current?.kind !== "door") return undefined;
         return current.locked === true ? { kind: "door", locked: false } : { kind: "door", locked: true, dc };
     }
+    // Clicking a secret door reveals it (it becomes a normal door)
+    if (kind === "door" && current?.kind === "door" && current.secret === true) {
+        return { kind: "door", locked: current.locked, dc: current.dc };
+    }
     if (current?.kind === kind) {
         return floorA && floorB ? { kind: "wall" } : null;
     }
-    return { kind };
+    return kind === "door" && secret ? { kind: "door", secret: true } : { kind };
 }

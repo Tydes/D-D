@@ -40,6 +40,8 @@ export const mapBuilderState = reactive({
     /** Difficulty used when locking a door (Pick lock: d20 + bonus must reach this). */
     lockDc: 15,
     lightPreset: "torch" as LightPreset,
+    /** Door mode: new doors are secret (look like walls to players until revealed) */
+    secretDoor: false,
     /** Markers mode: which marker a click places */
     markerType: "encounter" as "encounter" | "trap" | "treasure" | "monster" | "npc",
     /** Bumped when markers are added or removed, so the room panel recounts */

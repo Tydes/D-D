@@ -284,6 +284,7 @@ class MapBuilderTool extends Tool implements ITool {
                 (x, y) => draft.getCell(x, y) !== 0,
                 this.shiftHeld,
                 this.state.lockDc,
+                this.state.secretDoor,
             );
             if (next !== undefined) mapBuilderSystem.applyDraftChanges(floor, ...withMirror([], [[key, next]]));
             return Promise.resolve();

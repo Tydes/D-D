@@ -10,6 +10,17 @@ EMPTY_CELLS = '{"chunkSize": 16, "chunks": {}}'
 EMPTY_EDGES = "{}"
 
 
+def player_edges(raw: str) -> dict[str, Any]:
+    """Secret doors look like ordinary walls to players until the DM reveals them."""
+    edges = json.loads(raw)
+    if not isinstance(edges, dict):
+        return edges
+    return {
+        key: ({"kind": "wall"} if isinstance(value, dict) and value.get("secret") is True else value)
+        for key, value in edges.items()
+    }
+
+
 def public_settings(settings: dict[str, Any], *, dm: bool) -> dict[str, Any]:
     """Room notes are DM-only: players only get the number and name of rooms whose label is shown."""
     if dm or "rooms" not in settings:
@@ -55,7 +66,7 @@ class FloorGrid(BaseDbModel):
             "floor": self.floor.name,
             "cellSize": self.cell_size,
             "publishedCells": json.loads(self.published_cells),
-            "publishedEdges": json.loads(self.published_edges),
+            "publishedEdges": json.loads(self.published_edges) if include_draft else player_edges(self.published_edges),
             "editing": self.editing,
             "settings": public_settings(json.loads(self.settings or "{}"), dm=include_draft),
         }
