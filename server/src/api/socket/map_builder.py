@@ -23,7 +23,7 @@ from ... import auth
 from ...app import app, sio
 from ...db.db import db
 from ...db.models.floor import Floor
-from ...db.models.floor_grid import FloorGrid, public_settings
+from ...db.models.floor_grid import FloorGrid, player_edges, public_settings
 from ...db.models.layer import Layer
 from ...db.models.player_room import PlayerRoom
 from ...db.models.shape import Shape
@@ -137,6 +137,8 @@ def _validate_edge_changes(raw: Any) -> list[Any] | None:
             dc = value.get("dc")
             if isinstance(dc, int) and not isinstance(dc, bool) and 1 <= dc <= 40:
                 clean["dc"] = dc
+            if value["kind"] == "door" and value.get("secret") is True:
+                clean["secret"] = True
             value = clean
         out.append([c[0], value])
     return out
@@ -298,7 +300,12 @@ async def bake(sid: str, raw_data: Any):
         "publishedCells": json.loads(grid.published_cells),
         "publishedEdges": json.loads(grid.published_edges),
     }
-    await _send_game("MapBuilder.Published", data, room=pr.active_location.get_path(), skip_sid=sid)
+    # Players get secret doors as plain walls (see player_edges)
+    player_data = {**data, "publishedEdges": player_edges(grid.published_edges)}
+    for psid, tpr in game_state.get_t(active_location=pr.active_location):
+        if psid == sid:
+            continue
+        await _send_game("MapBuilder.Published", data if tpr.role == Role.DM else player_data, room=psid)
 
 
 @sio.on("MapBuilder.Walls.Sync", namespace=GAME_NS)

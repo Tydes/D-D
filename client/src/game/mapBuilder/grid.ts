@@ -18,6 +18,8 @@ export interface EdgeValue {
     locked?: boolean;
     /** Lock difficulty for the Pick lock roll (doors only). */
     dc?: number;
+    /** Secret door: works as a wall for everyone (and players see a wall) until the DM reveals it */
+    secret?: boolean;
 }
 
 export interface ServerCells {
@@ -77,7 +79,8 @@ export class GridLayerData {
 
     edgeKinds(): Map<string, EdgeKind> {
         const out = new Map<string, EdgeKind>();
-        for (const [key, value] of this.edges) out.set(key, value.kind);
+        // Secret doors are walls until revealed
+        for (const [key, value] of this.edges) out.set(key, value.secret === true ? "wall" : value.kind);
         return out;
     }
 

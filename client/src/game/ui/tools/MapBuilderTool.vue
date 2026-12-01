@@ -10,8 +10,10 @@ import { toLP } from "../../../core/geometry";
 import { GridType } from "../../../core/grid";
 import { useModal } from "../../../core/plugins/modals/plugin";
 import { mapBuilderSystem } from "../../mapBuilder";
+import { DUNGEON_AREA, generateDungeon } from "../../mapBuilder/generator";
+import type { DungeonSize } from "../../mapBuilder/generator";
 import { DEFAULT_SUN, DEFAULT_WALLS, MAP_SIZE_PRESETS, insideMap, parseCell } from "../../mapBuilder/grid";
-import type { CellChange, MapSize, RoomInfo, SunSettings, WallSettings } from "../../mapBuilder/grid";
+import type { CellChange, EdgeChange, MapSize, RoomInfo, SunSettings, WallSettings } from "../../mapBuilder/grid";
 import { MARKER_TYPES, currentMarkers, loadMarkerHashes, markerHashes } from "../../mapBuilder/markers";
 import type { MarkerType } from "../../mapBuilder/markers";
 import { roomViews } from "../../mapBuilder/rooms";
@@ -23,17 +25,27 @@ import {
     cutSelection,
     deleteSelection,
     duplicateSelection,
+    selectionToPrefab,
     setMirrorAxes,
     startPaste,
 } from "../../mapBuilder/selection";
 import type { Alignment } from "../../mapBuilder/selection";
-import { builtInPropSrc, loadCustomStamps, prefabThumbnail, saveCustomStamps } from "../../mapBuilder/stampPlacement";
+import {
+    builtInPropSrc,
+    loadCustomStamps,
+    loadTemplates,
+    prefabThumbnail,
+    saveCustomStamps,
+    saveTemplates,
+} from "../../mapBuilder/stampPlacement";
 import { PREFABS, PROPS } from "../../mapBuilder/stamps";
 import type { CustomStamp } from "../../mapBuilder/stamps";
+import { selection as selectedSquares } from "../../mapBuilder/state";
 import type { LightPreset, MapBuilderMode } from "../../mapBuilder/state";
 import type { StampSelection } from "../../mapBuilder/state";
 import { BACKGROUND_STYLES, FLOOR_STYLES, WALL_STYLES, swatch } from "../../mapBuilder/textures";
 import type { BackgroundStyle, WallWidth } from "../../mapBuilder/textures";
+import { CELL } from "../../mapBuilder/walls";
 import { ToolName } from "../../models/tools";
 import { pickAsset } from "../../systems/assets/ui";
 import { floorSystem } from "../../systems/floors";
@@ -71,15 +83,16 @@ const modes: { value: MapBuilderMode; icon: string; key: string }[] = [
 
 // ---- Stamp panel
 
-type StampTab = "room" | "building" | "prop" | "custom";
+type StampTab = "room" | "building" | "prop" | "custom" | "template" | "generate";
 const stampTab = ref<StampTab>("room");
-const stampTabs: StampTab[] = ["room", "building", "prop", "custom"];
+const stampTabs: StampTab[] = ["room", "building", "prop", "custom", "template", "generate"];
 const newStampW = ref(1);
 const newStampH = ref(1);
 const newStampBlocks = ref(false);
 
 onMounted(() => {
     state.customStamps = loadCustomStamps();
+    state.templates = loadTemplates();
 });
 
 function selectStamp(selection: StampSelection): void {
@@ -225,6 +238,88 @@ const roomMarkers = computed(() => {
     }
     return MARKER_TYPES.filter((m) => counts.has(m)).map((m) => ({ type: m, count: counts.get(m)! }));
 });
+
+// ---- Templates: save the selection, stamp it anywhere (kept in this browser)
+
+async function saveSelectionAsTemplate(): Promise<void> {
+    const name = floorName.value;
+    if (name === undefined) return;
+    const title = await modals.prompt(
+        t("game.ui.tools.MapBuilderTool.template_name_question"),
+        t("game.ui.tools.MapBuilderTool.template_save"),
+    );
+    if (title === undefined || title.trim() === "") return;
+    const id = `tpl-${Date.now().toString(36)}`;
+    const prefab = selectionToPrefab(mapBuilderSystem.getGrid(name).draft, selectedSquares, "template", id);
+    if (prefab === undefined) return;
+    prefab.name = title.trim().slice(0, 60);
+    state.templates = [...state.templates, prefab];
+    saveTemplates(state.templates);
+    stampTab.value = "template";
+}
+
+function removeTemplate(id: string): void {
+    state.templates = state.templates.filter((tpl) => tpl.id !== id);
+    saveTemplates(state.templates);
+}
+
+// ---- Dungeon generator
+
+const dungeonSize = ref<DungeonSize>("medium");
+const dungeonSecrets = ref(true);
+const generateMessage = ref("");
+let lastSeed = 0;
+
+async function generate(newSeed: boolean): Promise<void> {
+    const name = floorName.value;
+    if (name === undefined) return;
+    if (newSeed || lastSeed === 0) lastSeed = Math.floor(Math.random() * 2 ** 31) + 1;
+    const grid = mapBuilderSystem.getGrid(name);
+    let area = grid.settings.size ?? null;
+    if (area === null) {
+        // No map size: a square around the middle of the screen
+        const n = DUNGEON_AREA[dungeonSize.value];
+        const c = l2g(toLP(window.innerWidth / 2, window.innerHeight / 2));
+        area = { x: Math.round(c.x / CELL - n / 2), y: Math.round(c.y / CELL - n / 2), w: n, h: n };
+    }
+    const box = area;
+    const inArea = [...grid.draft.cells.keys()].filter((k) => {
+        const [x, y] = parseCell(k);
+        return insideMap(box, x, y);
+    });
+    if (inArea.length > 0 && !newSeed) {
+        const ok = await modals.confirm(
+            t("game.ui.tools.MapBuilderTool.generate_replace_title"),
+            t("game.ui.tools.MapBuilderTool.generate_replace_question", { count: inArea.length }),
+        );
+        if (ok !== true) return;
+    }
+    const dungeon = generateDungeon(box, {
+        size: dungeonSize.value,
+        roomStyle: state.floorStyle,
+        corridorStyle: state.floorStyle === "plain" ? "stone" : "plain",
+        secretRooms: dungeonSecrets.value,
+        seed: lastSeed,
+    });
+    // Clear the area first (squares and any walls/doors inside it), then lay the dungeon over it: one undo step
+    const cells = new Map<string, CellChange>();
+    for (const k of inArea) {
+        const [x, y] = parseCell(k);
+        cells.set(k, [x, y, 0]);
+    }
+    for (const c of dungeon.cells) cells.set(`${c[0]},${c[1]}`, c);
+    const edges = new Map<string, EdgeChange>();
+    for (const key of grid.draft.edges.keys()) {
+        const [xs, ys] = key.split(",");
+        if (insideMap(box, Number(xs), Number(ys))) edges.set(key, [key, null]);
+    }
+    for (const e of dungeon.edges) edges.set(e[0], e);
+    mapBuilderSystem.applyDraftChanges(name, [...cells.values()], [...edges.values()]);
+    generateMessage.value = t("game.ui.tools.MapBuilderTool.generate_done", {
+        rooms: dungeon.rooms,
+        secrets: dungeon.secretRooms,
+    });
+}
 
 // ---- Select mode and symmetry
 
@@ -528,6 +623,60 @@ function fillTest(): void {
                             <span>{{ t(`game.ui.tools.MapBuilderTool.prop_${prop.id}`) }}</span>
                         </button>
                     </template>
+                    <template v-else-if="stampTab === 'template'">
+                        <div v-if="state.templates.length === 0" class="mb-hint">
+                            {{ t("game.ui.tools.MapBuilderTool.templates_none") }}
+                        </div>
+                        <div v-for="tpl of state.templates" :key="tpl.id" class="mb-custom">
+                            <button
+                                class="mb-swatch"
+                                :class="{
+                                    'mb-swatch-active': state.stamp.kind === 'template' && state.stamp.id === tpl.id,
+                                }"
+                                :title="`${tpl.name} (${tpl.w}×${tpl.h})`"
+                                @click="selectStamp({ kind: 'template', id: tpl.id })"
+                            >
+                                <img :src="prefabThumbnail(tpl.id, tpl)" alt="" />
+                                <span>{{ tpl.name }}</span>
+                            </button>
+                            <button
+                                class="mb-remove"
+                                :title="t('game.ui.tools.MapBuilderTool.template_remove')"
+                                @click="removeTemplate(tpl.id)"
+                            >
+                                ×
+                            </button>
+                        </div>
+                    </template>
+                    <template v-else-if="stampTab === 'generate'">
+                        <div class="mb-generate">
+                            <div class="mb-row">
+                                <button
+                                    v-for="size of ['small', 'medium', 'large'] as const"
+                                    :key="size"
+                                    class="mb-small"
+                                    :class="{ 'mb-mode-active': dungeonSize === size }"
+                                    @click="dungeonSize = size"
+                                >
+                                    {{ t(`game.ui.tools.MapBuilderTool.map_size_${size}`) }}
+                                </button>
+                            </div>
+                            <label class="mb-check">
+                                <input v-model="dungeonSecrets" type="checkbox" />
+                                {{ t("game.ui.tools.MapBuilderTool.generate_secrets") }}
+                            </label>
+                            <div class="mb-hint">{{ t("game.ui.tools.MapBuilderTool.generate_hint") }}</div>
+                            <div class="mb-row">
+                                <button class="mb-primary" @click="generate(false)">
+                                    {{ t("game.ui.tools.MapBuilderTool.generate") }}
+                                </button>
+                                <button class="mb-small" @click="generate(true)">
+                                    {{ t("game.ui.tools.MapBuilderTool.generate_again") }}
+                                </button>
+                            </div>
+                            <div v-if="generateMessage" class="mb-hint">{{ generateMessage }}</div>
+                        </div>
+                    </template>
                     <template v-else>
                         <div v-for="stamp of state.customStamps" :key="stamp.fileHash" class="mb-custom">
                             <button
@@ -645,6 +794,11 @@ function fillTest(): void {
                     </button>
                     <button :disabled="state.selectionSize === 0" @click="selectionAction('clear')">
                         {{ t("game.ui.tools.MapBuilderTool.deselect") }}
+                    </button>
+                </div>
+                <div class="mb-row">
+                    <button class="mb-small" :disabled="state.selectionSize === 0" @click="saveSelectionAsTemplate">
+                        {{ t("game.ui.tools.MapBuilderTool.template_save") }}
                     </button>
                 </div>
                 <div class="mb-heading">{{ t("game.ui.tools.MapBuilderTool.align") }}</div>
@@ -888,6 +1042,10 @@ function fillTest(): void {
                     @keydown.stop
                 />
             </div>
+            <label v-if="state.mode === 'door'" class="mb-row mb-check">
+                <input v-model="state.secretDoor" type="checkbox" />
+                {{ t("game.ui.tools.MapBuilderTool.secret_door") }}
+            </label>
 
             <template v-if="state.mode === 'light'">
                 <div class="mb-row">
@@ -1255,6 +1413,23 @@ button {
         input {
             width: auto !important;
         }
+    }
+}
+
+.mb-generate {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+}
+
+.mb-check {
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+
+    input {
+        width: auto !important;
     }
 }
 

@@ -56,6 +56,26 @@ export function builtInPropSrc(id: string): string {
 // ---------------------------------------------------------------- user stamps (remembered on this computer)
 
 const CUSTOM_KEY = "mapBuilder.customStamps";
+const TEMPLATES_KEY = "mapBuilder.templates";
+
+/** Saved building/map templates (remembered in this browser, like My stamps). */
+export function loadTemplates(): Prefab[] {
+    try {
+        const raw = localStorage.getItem(TEMPLATES_KEY);
+        const parsed: unknown = raw === null ? [] : JSON.parse(raw);
+        return Array.isArray(parsed) ? (parsed as Prefab[]) : [];
+    } catch {
+        return [];
+    }
+}
+
+export function saveTemplates(templates: Prefab[]): void {
+    try {
+        localStorage.setItem(TEMPLATES_KEY, JSON.stringify(templates));
+    } catch {
+        // storage unavailable or full
+    }
+}
 
 export function loadCustomStamps(): CustomStamp[] {
     try {
@@ -262,10 +282,11 @@ const THUMB_COLOURS: Record<string, string> = {
 const thumbCache = new Map<string, string>();
 
 /** A small picture of a room or building for the palette: floor, walls, doors and furniture spots. */
-export function prefabThumbnail(id: string): string {
-    const cached = thumbCache.get(id);
+export function prefabThumbnail(id: string, given?: Prefab): string {
+    const cacheKey = given === undefined ? id : `${given.kind}:${id}`;
+    const cached = thumbCache.get(cacheKey);
     if (cached !== undefined) return cached;
-    const prefab = getPrefab(id);
+    const prefab = given ?? getPrefab(id);
     if (prefab === undefined) return "";
     const size = 64;
     const scale = Math.floor((size - 6) / Math.max(prefab.w, prefab.h));
@@ -315,6 +336,6 @@ export function prefabThumbnail(id: string): string {
         ctx.fillRect(ox + p.x * scale + 1, oy + p.y * scale + 1, w * scale - 2, h * scale - 2);
     }
     const url = canvas.toDataURL();
-    thumbCache.set(id, url);
+    thumbCache.set(cacheKey, url);
     return url;
 }

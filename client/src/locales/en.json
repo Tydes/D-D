@@ -925,7 +925,21 @@
                     "mirror_x_hint": "Mirror left and right",
                     "mirror_y_hint": "Mirror top and bottom",
                     "mirror_both_hint": "Mirror into all four corners",
-                    "stamp_clipboard": "Pasting your copy: click to place, R rotates"
+                    "stamp_clipboard": "Pasting your copy: click to place, R rotates",
+                    "stamps_template": "Templates",
+                    "stamps_generate": "Generate",
+                    "templates_none": "No templates yet. Select an area (Select, V) and press “Save as template”.",
+                    "template_save": "Save as template",
+                    "template_name_question": "Name for this template",
+                    "template_remove": "Remove template",
+                    "generate": "Generate dungeon",
+                    "generate_again": "Try another",
+                    "generate_secrets": "Add secret rooms",
+                    "generate_hint": "Fills the map (or a square around the middle of the screen if the map has no size) with rooms, corridors and doors in the chosen floor style. It's a draft: undo, try another, or bake when you like it.",
+                    "generate_replace_title": "Replace this area?",
+                    "generate_replace_question": "{count} painted squares in the area will be replaced. You can undo.",
+                    "generate_done": "{rooms} rooms and {secrets} secret rooms. Secret doors are marked S (only you see them).",
+                    "secret_door": "Secret door (players see a wall; click it again to reveal)"
                 }
             },
             "shell": {

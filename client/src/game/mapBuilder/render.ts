@@ -433,6 +433,35 @@ const SELECTION_FILL = "rgba(56, 152, 236, 0.22)";
 const SELECTION_EDGE = "rgba(56, 152, 236, 0.9)";
 const MIRROR_LINE = "rgba(232, 121, 249, 0.85)";
 
+const SECRET_DOOR = "rgba(232, 121, 249, 0.95)";
+
+function drawSecretDoors(ctx: CanvasRenderingContext2D, data: GridLayerData, zoom: number): void {
+    for (const [key, value] of data.edges) {
+        if (value.secret !== true) continue;
+        const [x1, y1, x2, y2] = edgeSegment(key);
+        ctx.strokeStyle = SECRET_DOOR;
+        ctx.lineWidth = Math.max(3 / zoom, CELL * 0.08);
+        ctx.setLineDash([6 / zoom, 4 / zoom]);
+        ctx.beginPath();
+        ctx.moveTo(x1 * CELL, y1 * CELL);
+        ctx.lineTo(x2 * CELL, y2 * CELL);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const mx = ((x1 + x2) / 2) * CELL;
+        const my = ((y1 + y2) / 2) * CELL;
+        const r = Math.max(7 / zoom, CELL * 0.16);
+        ctx.fillStyle = SECRET_DOOR;
+        ctx.beginPath();
+        ctx.arc(mx, my, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `700 ${r * 1.3}px "Open Sans", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("S", mx, my + r * 0.05);
+    }
+}
+
 function drawSelectionAndMirror(ctx: CanvasRenderingContext2D, zoom: number): void {
     if (mapBuilderState.mode === "select") {
         ctx.fillStyle = SELECTION_FILL;
@@ -667,6 +696,8 @@ export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId, 
         drawDoor(ctx, door, state?.open ?? false, locked && gameState.raw.isDm, dc);
     }
     for (const win of geometry.windows) drawWindow(ctx, win);
+    // Secret doors are drawn as walls; the DM also sees where they are
+    if (gameState.raw.isDm) drawSecretDoors(ctx, data, zoom);
 
     // Stroke preview: show what this stroke changes
     if (hasPreview) {
