@@ -172,7 +172,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
  * Place one prop as an image shape. (x, y) is the top-left cell of its footprint *after* rotation;
  * w x h is the unrotated size. The image is rotated around the footprint's centre.
  */
-async function placeProp(
+export async function placeProp(
     assetId: number,
     fileHash: string,
     x: number,
@@ -181,10 +181,11 @@ async function placeProp(
     h: number,
     rot: number,
     blocks: boolean,
+    layerName: LayerName = LayerName.Map,
 ): Promise<void> {
     const floor = floorState.currentFloor.value;
     if (floor === undefined) return;
-    const layer = floorSystem.getLayer(floor, LayerName.Map);
+    const layer = floorSystem.getLayer(floor, layerName);
     if (layer === undefined) return;
 
     const img = await loadImage(getImageSrcFromHash(fileHash));

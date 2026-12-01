@@ -14,6 +14,7 @@ import {
 } from "../../mapBuilder/brushes";
 import type { Cell } from "../../mapBuilder/brushes";
 import type { CellChange, EdgeChange } from "../../mapBuilder/grid";
+import { markerAt, placeMarker } from "../../mapBuilder/markers";
 import { edgeKey } from "../../mapBuilder/outline";
 import { clearPreview, preview, setPreview } from "../../mapBuilder/render";
 import { roomAt, roomViews } from "../../mapBuilder/rooms";
@@ -200,6 +201,19 @@ class MapBuilderTool extends Tool implements ITool {
 
         if (this.state.mode === "style") return Promise.resolve(); // the Style panel is all buttons
 
+        if (this.state.mode === "markers") {
+            // Click a marker to remove it, anywhere else to place the chosen one
+            const hit = markerAt(l2g(lp));
+            if (hit !== undefined) {
+                deleteShapes([hit.shape], SyncMode.FULL_SYNC);
+                this.state.markersVersion++;
+            } else {
+                const [cx, cy] = cellAt(lp);
+                void placeMarker(this.state.markerType, cx, cy).then(() => this.state.markersVersion++);
+            }
+            return Promise.resolve();
+        }
+
         if (this.state.mode === "rooms") {
             // Click a room to edit its details in the panel
             const [cx, cy] = cellAt(lp);
@@ -365,6 +379,7 @@ class MapBuilderTool extends Tool implements ITool {
                 s: "style",
                 t: "stamp",
                 n: "rooms",
+                m: "markers",
             };
             if (this.state.mode === "stamp" && event.key.toLowerCase() === "r") {
                 event.preventDefault();
