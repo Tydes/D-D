@@ -18,6 +18,17 @@ import { markerAt, placeMarker } from "../../mapBuilder/markers";
 import { edgeKey } from "../../mapBuilder/outline";
 import { clearPreview, preview, setPreview } from "../../mapBuilder/render";
 import { roomAt, roomViews } from "../../mapBuilder/rooms";
+import {
+    clearSelection,
+    copySelection,
+    cutSelection,
+    deleteSelection,
+    duplicateSelection,
+    rectKeys,
+    setSelection,
+    startPaste,
+    withMirror,
+} from "../../mapBuilder/selection";
 import { placeStamp, planStamp } from "../../mapBuilder/stampPlacement";
 import { mapBuilderState } from "../../mapBuilder/state";
 import type { LightPreset, MapBuilderMode } from "../../mapBuilder/state";
@@ -181,7 +192,8 @@ class MapBuilderTool extends Tool implements ITool {
     }
 
     private updatePreview(): void {
-        setPreview(this.floorName!, [...this.strokeCells.values()], [...this.strokeEdges.values()]);
+        const [cells, edges] = withMirror([...this.strokeCells.values()], [...this.strokeEdges.values()]);
+        setPreview(this.floorName!, cells, edges);
         this.invalidate();
     }
 
@@ -200,6 +212,19 @@ class MapBuilderTool extends Tool implements ITool {
         const floor = this.floorName!;
 
         if (this.state.mode === "style") return Promise.resolve(); // the Style panel is all buttons
+
+        if (this.state.mode === "select") {
+            // Drag a box to select squares; click a room to select it; Shift adds to the selection
+            const cell = cellAt(lp);
+            this.selectStart = cell;
+            this.selectEnd = cell;
+            this.selectAdd = this.shiftHeld;
+            this.active.value = true;
+            window.addEventListener("mouseup", this.windowMouseUp, { once: true });
+            preview.selectRect = [cell[0], cell[1], cell[0], cell[1]];
+            this.invalidate();
+            return Promise.resolve();
+        }
 
         if (this.state.mode === "markers") {
             // Click a marker to remove it, anywhere else to place the chosen one
@@ -260,7 +285,7 @@ class MapBuilderTool extends Tool implements ITool {
                 this.shiftHeld,
                 this.state.lockDc,
             );
-            if (next !== undefined) mapBuilderSystem.applyDraftChanges(floor, [], [[key, next]]);
+            if (next !== undefined) mapBuilderSystem.applyDraftChanges(floor, ...withMirror([], [[key, next]]));
             return Promise.resolve();
         }
 
@@ -289,6 +314,16 @@ class MapBuilderTool extends Tool implements ITool {
 
     onMove(lp: LocalPoint, event: MouseEvent | TouchEvent | undefined): Promise<void> {
         if (!this.canEdit()) return Promise.resolve();
+
+        if (this.state.mode === "select") {
+            if (this.active.value && this.selectStart !== undefined) {
+                const cell = cellAt(lp);
+                this.selectEnd = cell;
+                preview.selectRect = [this.selectStart[0], this.selectStart[1], cell[0], cell[1]];
+                this.invalidate();
+            }
+            return Promise.resolve();
+        }
 
         if (this.state.mode === "stamp") {
             this.lastStampCell = cellAt(lp);
@@ -353,19 +388,76 @@ class MapBuilderTool extends Tool implements ITool {
     onUp(): Promise<void> {
         if (!this.active.value) return Promise.resolve();
         const floor = this.floorName;
-        const cells = [...this.strokeCells.values()];
-        const edges = [...this.strokeEdges.values()];
+        if (this.state.mode === "select") {
+            this.finishSelection();
+            return Promise.resolve();
+        }
+        const [cells, edges] = withMirror([...this.strokeCells.values()], [...this.strokeEdges.values()]);
         this.cancelStroke();
         if (floor !== undefined) mapBuilderSystem.applyDraftChanges(floor, cells, edges);
         return Promise.resolve();
     }
 
+    // ------------------------------------------------------------ select mode
+
+    private selectStart: [number, number] | undefined;
+    private selectEnd: [number, number] | undefined;
+    private selectAdd = false;
+
+    private finishSelection(): void {
+        const start = this.selectStart;
+        const end = this.selectEnd;
+        this.selectStart = undefined;
+        this.selectEnd = undefined;
+        this.active.value = false;
+        window.removeEventListener("mouseup", this.windowMouseUp);
+        preview.selectRect = undefined;
+        if (start === undefined || end === undefined) return;
+        if (start[0] === end[0] && start[1] === end[1]) {
+            // A click picks the whole room under the mouse (or clears the selection on empty ground)
+            const grid = mapBuilderSystem.peekGrid(this.floorName!);
+            const room = grid === undefined ? undefined : roomAt(roomViews(grid.draft, grid.settings.rooms), ...start);
+            if (room !== undefined)
+                setSelection(
+                    room.cells.map(([x, y]) => `${x},${y}`),
+                    this.selectAdd,
+                );
+            else if (!this.selectAdd) clearSelection();
+        } else {
+            setSelection(rectKeys(start[0], start[1], end[0], end[1]), this.selectAdd);
+        }
+        this.invalidate();
+    }
+
     // ------------------------------------------------------------ keyboard
+
+    private handleSelectionKeys(event: KeyboardEvent): boolean {
+        const ctrl = event.ctrlKey || event.metaKey;
+        const key = event.key.toLowerCase();
+        if (ctrl && key === "v" && this.state.hasClipboard) {
+            event.preventDefault();
+            startPaste();
+            this.invalidate();
+            return true;
+        }
+        if (this.state.mode !== "select" || this.state.selectionSize === 0) return false;
+        if (ctrl && key === "c") copySelection();
+        else if (ctrl && key === "x") cutSelection();
+        else if (ctrl && key === "d") void duplicateSelection().then(() => this.invalidate());
+        else if (!ctrl && (key === "delete" || key === "backspace")) deleteSelection();
+        else if (!ctrl && key === "escape") clearSelection();
+        else return false;
+        event.preventDefault();
+        this.invalidate();
+        return true;
+    }
 
     async onKeyDown(event: KeyboardEvent, features: ToolFeatures): Promise<void> {
         const target = event.target;
         const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
         const modifier = event.ctrlKey || event.metaKey || event.altKey;
+        // Copy / cut / paste / duplicate / delete for the Map Builder selection
+        if (!typing && !event.defaultPrevented && this.handleSelectionKeys(event)) return;
         if (!typing && !modifier && !event.defaultPrevented) {
             const modes: Record<string, MapBuilderMode> = {
                 p: "paint",
@@ -380,6 +472,7 @@ class MapBuilderTool extends Tool implements ITool {
                 t: "stamp",
                 n: "rooms",
                 m: "markers",
+                v: "select",
             };
             if (this.state.mode === "stamp" && event.key.toLowerCase() === "r") {
                 event.preventDefault();

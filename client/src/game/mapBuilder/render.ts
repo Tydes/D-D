@@ -21,7 +21,7 @@ import type { CellChange, EdgeChange } from "./grid";
 import { traceOutline } from "./outline";
 import type { EdgeSegment, WallPolyline } from "./outline";
 import { roomViews } from "./rooms";
-import { grids, mapBuilderState } from "./state";
+import { grids, mapBuilderState, mirrorAxis, selection } from "./state";
 import { WALL_WIDTHS, backgroundPattern, floorPattern, floorStyleOf, wallPattern } from "./textures";
 import { CELL, getDoorStates } from "./walls";
 
@@ -84,6 +84,8 @@ export const preview = {
     cells: [] as CellChange[],
     edges: [] as EdgeChange[],
     hoverEdge: undefined as string | undefined,
+    /** Select mode: the box being dragged, in squares [x1, y1, x2, y2] */
+    selectRect: undefined as [number, number, number, number] | undefined,
     /** draft + this stroke, rebuilt when the stroke changes */
     effective: undefined as GridLayerData | undefined,
     effectiveFor: undefined as GridLayerData | undefined,
@@ -427,6 +429,49 @@ function drawWalls(
  * "none" leaves the floor's normal background (colour or uploaded image) as it is.
  */
 const OUTSIDE_MAP = "#1b1d21";
+const SELECTION_FILL = "rgba(56, 152, 236, 0.22)";
+const SELECTION_EDGE = "rgba(56, 152, 236, 0.9)";
+const MIRROR_LINE = "rgba(232, 121, 249, 0.85)";
+
+function drawSelectionAndMirror(ctx: CanvasRenderingContext2D, zoom: number): void {
+    if (mapBuilderState.mode === "select") {
+        ctx.fillStyle = SELECTION_FILL;
+        for (const key of selection) {
+            const [x, y] = parseCell(key);
+            ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+        }
+        const r = preview.selectRect;
+        if (r !== undefined) {
+            const x = Math.min(r[0], r[2]) * CELL;
+            const y = Math.min(r[1], r[3]) * CELL;
+            ctx.strokeStyle = SELECTION_EDGE;
+            ctx.lineWidth = 2 / zoom;
+            ctx.setLineDash([8 / zoom, 6 / zoom]);
+            ctx.strokeRect(x, y, (Math.abs(r[2] - r[0]) + 1) * CELL, (Math.abs(r[3] - r[1]) + 1) * CELL);
+            ctx.setLineDash([]);
+        }
+    }
+    const mirror = mapBuilderState.mirror;
+    if (mirror !== "off") {
+        ctx.strokeStyle = MIRROR_LINE;
+        ctx.lineWidth = 2 / zoom;
+        ctx.setLineDash([10 / zoom, 6 / zoom]);
+        const far = 100000;
+        ctx.beginPath();
+        if (mirror === "x" || mirror === "both") {
+            const x = (mirrorAxis.x2 / 2) * CELL;
+            ctx.moveTo(x, -far);
+            ctx.lineTo(x, far);
+        }
+        if (mirror === "y" || mirror === "both") {
+            const y = (mirrorAxis.y2 / 2) * CELL;
+            ctx.moveTo(-far, y);
+            ctx.lineTo(far, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
+}
 const ROOM_SELECTED = "rgba(79, 191, 139, 0.25)";
 const ROOM_BADGE = "rgba(20, 22, 26, 0.85)";
 const ROOM_BADGE_HIDDEN = "rgba(20, 22, 26, 0.45)";
@@ -641,6 +686,7 @@ export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId, 
     }
     if (showGhost) drawStampGhost(ctx, preview.stamp!, floor.name);
     drawRoomLabels(ctx, data, grid.settings.rooms, zoom);
+    if (gameState.raw.isDm && mapBuilderState.toolActive) drawSelectionAndMirror(ctx, zoom);
     if (gameState.raw.isDm && mapBuilderState.toolActive && mapBuilderState.mode === "light") {
         drawLightMarkers(ctx, floorId);
     }

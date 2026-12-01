@@ -1,7 +1,7 @@
-import { reactive } from "vue";
+import { reactive, shallowRef } from "vue";
 
 import type { FloorGridState } from "./grid";
-import type { CustomStamp } from "./stamps";
+import type { CustomStamp, Prefab } from "./stamps";
 import type { FloorStyle } from "./textures";
 
 export type MapBuilderMode =
@@ -16,10 +16,11 @@ export type MapBuilderMode =
     | "style"
     | "stamp"
     | "rooms"
-    | "markers";
+    | "markers"
+    | "select";
 
 export interface StampSelection {
-    kind: "room" | "building" | "prop" | "custom";
+    kind: "room" | "building" | "prop" | "custom" | "clipboard" | "template";
     /** Prefab/prop id, or the file hash of a custom stamp */
     id: string;
 }
@@ -49,6 +50,13 @@ export const mapBuilderState = reactive({
     stamp: { kind: "room", id: "square-room" } as StampSelection,
     stampRotation: 0,
     customStamps: [] as CustomStamp[],
+    /** The DM's saved building/map templates (7e) */
+    templates: [] as Prefab[],
+    /** Select mode: number of selected squares (the squares themselves are in `selection`) */
+    selectionSize: 0,
+    hasClipboard: false,
+    /** Symmetry drawing */
+    mirror: "off" as "off" | "x" | "y" | "both",
     /** True while the Map Builder tool is selected (used to draw editing helpers like light markers). */
     toolActive: false,
     /** Bumped when floor settings change, so the toolbar re-reads them. */
@@ -62,3 +70,12 @@ export const mapBuilderState = reactive({
     timings: { trace: 0, diff: 0, sync: 0, vision: 0 },
     showTimings: false,
 });
+
+/** Select mode: selected squares ("x,y"), kept out of Vue's reactivity (can be large) */
+export const selection = new Set<string>();
+
+/** Copied region, stamped with Paste / Duplicate like a built-in room */
+export const clipboard = shallowRef<Prefab | undefined>();
+
+/** Mirror axes in doubled grid-line units (so an axis can run through the middle of a square) */
+export const mirrorAxis = { x2: 0, y2: 0 };
