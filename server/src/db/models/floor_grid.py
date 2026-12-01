@@ -10,6 +10,20 @@ EMPTY_CELLS = '{"chunkSize": 16, "chunks": {}}'
 EMPTY_EDGES = "{}"
 
 
+def public_settings(settings: dict[str, Any], *, dm: bool) -> dict[str, Any]:
+    """Room notes are DM-only: players only get the number and name of rooms whose label is shown."""
+    if dm or "rooms" not in settings:
+        return settings
+    rooms = settings.get("rooms") or []
+    out = dict(settings)
+    out["rooms"] = [
+        {"anchor": r.get("anchor"), "number": r.get("number"), "name": r.get("name", ""), "show": True}
+        for r in rooms
+        if isinstance(r, dict) and r.get("show") is True
+    ]
+    return out
+
+
 class FloorGrid(BaseDbModel):
     """
     Map Builder data for one floor.
@@ -43,7 +57,7 @@ class FloorGrid(BaseDbModel):
             "publishedCells": json.loads(self.published_cells),
             "publishedEdges": json.loads(self.published_edges),
             "editing": self.editing,
-            "settings": json.loads(self.settings or "{}"),
+            "settings": public_settings(json.loads(self.settings or "{}"), dm=include_draft),
         }
         if player_name is not None:
             data["explored"] = json.loads(self.explored or "{}").get(player_name, json.loads(EMPTY_CELLS))

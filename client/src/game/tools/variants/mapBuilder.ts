@@ -16,6 +16,7 @@ import type { Cell } from "../../mapBuilder/brushes";
 import type { CellChange, EdgeChange } from "../../mapBuilder/grid";
 import { edgeKey } from "../../mapBuilder/outline";
 import { clearPreview, preview, setPreview } from "../../mapBuilder/render";
+import { roomAt, roomViews } from "../../mapBuilder/rooms";
 import { placeStamp, planStamp } from "../../mapBuilder/stampPlacement";
 import { mapBuilderState } from "../../mapBuilder/state";
 import type { LightPreset, MapBuilderMode } from "../../mapBuilder/state";
@@ -149,7 +150,7 @@ class MapBuilderTool extends Tool implements ITool {
         this.invalidate();
     }
 
-    private invalidate(): void {
+    invalidate(): void {
         const name = this.floorName;
         if (name !== undefined) mapBuilderSystem.invalidate(name);
     }
@@ -198,6 +199,18 @@ class MapBuilderTool extends Tool implements ITool {
         const floor = this.floorName!;
 
         if (this.state.mode === "style") return Promise.resolve(); // the Style panel is all buttons
+
+        if (this.state.mode === "rooms") {
+            // Click a room to edit its details in the panel
+            const [cx, cy] = cellAt(lp);
+            const grid = mapBuilderSystem.peekGrid(floor);
+            if (grid !== undefined) {
+                const room = roomAt(roomViews(grid.draft, grid.settings.rooms), cx, cy);
+                this.state.selectedRoom = room?.anchor;
+                this.invalidate();
+            }
+            return Promise.resolve();
+        }
 
         if (this.state.mode === "stamp") {
             const [cx, cy] = cellAt(lp);
@@ -351,6 +364,7 @@ class MapBuilderTool extends Tool implements ITool {
                 l: "light",
                 s: "style",
                 t: "stamp",
+                n: "rooms",
             };
             if (this.state.mode === "stamp" && event.key.toLowerCase() === "r") {
                 event.preventDefault();

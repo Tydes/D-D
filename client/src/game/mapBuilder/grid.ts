@@ -166,8 +166,25 @@ export interface FloorSettings {
     walls?: WallSettings;
     /** Town mode: outdoors visible to players, closed buildings hidden (set for every floor of a location). */
     town?: boolean;
+    /** Room details keyed by anchor square. Players only receive rooms with show = true (number and name). */
+    rooms?: RoomInfo[];
     /** Map area in squares; null or missing = unlimited. */
     size?: MapSize | null;
+}
+
+export interface RoomInfo {
+    /** First square of the room in reading order, "x,y" */
+    anchor: string;
+    /** Manual number; null = automatic (reading order) */
+    number: number | null;
+    name: string;
+    /** Read-aloud description */
+    description: string;
+    /** DM-only notes */
+    notes: string;
+    encounter: string;
+    /** Show the room's number and name to players */
+    show: boolean;
 }
 
 export interface MapSize {

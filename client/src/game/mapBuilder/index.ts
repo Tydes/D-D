@@ -66,6 +66,8 @@ class MapBuilderSystem {
         mapBuilderState.editing = grid?.editing ?? false;
         mapBuilderState.hasUnpublishedChanges = grid?.hasUnpublishedChanges ?? false;
         mapBuilderState.cellCount = grid?.draft.cells.size ?? 0;
+        // Lets panels that depend on the draft's shape (the room list) recompute
+        mapBuilderState.draftVersion = grid?.draft.version ?? 0;
     }
 
     // ---------------------------------------------------------------- local edits

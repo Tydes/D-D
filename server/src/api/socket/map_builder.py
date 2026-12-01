@@ -23,7 +23,7 @@ from ... import auth
 from ...app import app, sio
 from ...db.db import db
 from ...db.models.floor import Floor
-from ...db.models.floor_grid import FloorGrid
+from ...db.models.floor_grid import FloorGrid, public_settings
 from ...db.models.layer import Layer
 from ...db.models.player_room import PlayerRoom
 from ...db.models.shape import Shape
@@ -575,6 +575,11 @@ def _validate_settings(raw: Any) -> dict[str, Any] | None:
                 return None
             clean_walls["image"] = image
         out["walls"] = clean_walls
+    if "rooms" in raw:
+        rooms = _validate_rooms(raw["rooms"])
+        if rooms is None:
+            return None
+        out["rooms"] = rooms
     if "town" in raw:
         if not isinstance(raw["town"], bool):
             return None
@@ -594,6 +599,34 @@ def _validate_settings(raw: Any) -> dict[str, Any] | None:
             if abs(x) > MAX_COORD or abs(y) > MAX_COORD or not (5 <= w <= 500) or not (5 <= h <= 500):
                 return None
             out["size"] = {"x": x, "y": y, "w": w, "h": h}
+    return out
+
+
+ANCHOR_RE = re.compile(r"^-?\d{1,4},-?\d{1,4}$")
+MAX_ROOMS = 500
+ROOM_TEXT_LIMITS = {"name": 80, "description": 4000, "notes": 4000, "encounter": 4000}
+
+
+def _validate_rooms(raw: Any) -> list[dict[str, Any]] | None:
+    if not isinstance(raw, list) or len(raw) > MAX_ROOMS:
+        return None
+    out: list[dict[str, Any]] = []
+    for r in raw:
+        if not isinstance(r, dict):
+            return None
+        anchor = r.get("anchor")
+        if not isinstance(anchor, str) or not ANCHOR_RE.match(anchor):
+            return None
+        number = r.get("number")
+        if number is not None and (not isinstance(number, int) or isinstance(number, bool) or not 0 <= number <= 9999):
+            return None
+        room: dict[str, Any] = {"anchor": anchor, "number": number, "show": r.get("show") is True}
+        for key, limit in ROOM_TEXT_LIMITS.items():
+            value = r.get(key, "")
+            if not isinstance(value, str):
+                return None
+            room[key] = value[:limit]
+        out.append(room)
     return out
 
 
@@ -624,12 +657,16 @@ async def set_settings(sid: str, raw_data: Any):
         current.update(settings)
         grid.settings = json.dumps(current, separators=(",", ":"))
         grid.save()
-    await _send_game(
-        "MapBuilder.Settings.Set",
-        {"floor": floor.name, "settings": current},
-        room=pr.active_location.get_path(),
-        skip_sid=sid,
-    )
+    # Room notes are DM-only, so DMs and players get different copies
+    public = public_settings(current, dm=False)
+    for psid, tpr in game_state.get_t(active_location=pr.active_location):
+        if psid == sid:
+            continue
+        await _send_game(
+            "MapBuilder.Settings.Set",
+            {"floor": floor.name, "settings": current if tpr.role == Role.DM else public},
+            room=psid,
+        )
 
 
 # ---------------------------------------------------------------- built-in stamps

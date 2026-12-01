@@ -877,7 +877,19 @@
                     "map_size_shrink_title": "Make the map smaller?",
                     "map_size_shrink_question": "{count} painted squares are outside the new size and will be erased. Players keep the old map until you bake.",
                     "height": "Height",
-                    "apply": "Apply"
+                    "apply": "Apply",
+                    "rooms": "Rooms",
+                    "rooms_hint": "Rooms are found automatically from your walls and doors. Click a room on the map (or in the list) to name it and add notes.",
+                    "rooms_none": "No rooms yet: paint some first.",
+                    "room_unnamed": "Unnamed room",
+                    "room_shown": "Shown to players",
+                    "room_number": "No.",
+                    "room_name": "Name",
+                    "room_description": "Description (read aloud)",
+                    "room_description_hint": "What the players see when they walk in…",
+                    "room_notes": "DM notes (only you see these)",
+                    "room_encounter": "Encounter",
+                    "room_show": "Show number and name to players"
                 }
             },
             "shell": {
