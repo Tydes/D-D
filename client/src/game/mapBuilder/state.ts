@@ -17,7 +17,8 @@ export type MapBuilderMode =
     | "stamp"
     | "rooms"
     | "markers"
-    | "select";
+    | "select"
+    | "stairs";
 
 export interface StampSelection {
     kind: "room" | "building" | "prop" | "custom" | "clipboard" | "template";
@@ -40,6 +41,9 @@ export const mapBuilderState = reactive({
     /** Difficulty used when locking a door (Pick lock: d20 + bonus must reach this). */
     lockDc: 15,
     lightPreset: "torch" as LightPreset,
+    /** Stairs mode: floor the next link leads to, and stairs or ladder */
+    linkTarget: "" as string,
+    linkLadder: false,
     /** Door mode: new doors are secret (look like walls to players until revealed) */
     secretDoor: false,
     /** Markers mode: which marker a click places */

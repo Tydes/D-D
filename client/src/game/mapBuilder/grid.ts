@@ -171,6 +171,8 @@ export interface FloorSettings {
     town?: boolean;
     /** Room details keyed by anchor square. Players only receive rooms with show = true (number and name). */
     rooms?: RoomInfo[];
+    /** Stairs and ladders on this floor */
+    links?: FloorLink[];
     /** Map area in squares; null or missing = unlimited. */
     size?: MapSize | null;
 }
@@ -188,6 +190,14 @@ export interface RoomInfo {
     encounter: string;
     /** Show the room's number and name to players */
     show: boolean;
+}
+
+export interface FloorLink {
+    /** Square, "x,y" */
+    cell: string;
+    /** Floor name it leads to */
+    to: string;
+    kind: "up" | "down" | "ladder";
 }
 
 export interface MapSize {

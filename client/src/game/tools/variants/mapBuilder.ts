@@ -14,6 +14,7 @@ import {
 } from "../../mapBuilder/brushes";
 import type { Cell } from "../../mapBuilder/brushes";
 import type { CellChange, EdgeChange } from "../../mapBuilder/grid";
+import { registerLinkMenu, toggleLink } from "../../mapBuilder/links";
 import { markerAt, placeMarker } from "../../mapBuilder/markers";
 import { edgeKey } from "../../mapBuilder/outline";
 import { clearPreview, preview, setPreview } from "../../mapBuilder/render";
@@ -212,6 +213,15 @@ class MapBuilderTool extends Tool implements ITool {
         const floor = this.floorName!;
 
         if (this.state.mode === "style") return Promise.resolve(); // the Style panel is all buttons
+
+        if (this.state.mode === "stairs") {
+            // Click a square to add stairs/a ladder to the chosen floor; click existing stairs to remove them
+            const [cx, cy] = cellAt(lp);
+            if (this.state.linkTarget !== "")
+                toggleLink(floor, this.state.linkTarget, `${cx},${cy}`, this.state.linkLadder);
+            this.invalidate();
+            return Promise.resolve();
+        }
 
         if (this.state.mode === "select") {
             // Drag a box to select squares; click a room to select it; Shift adds to the selection
@@ -474,6 +484,7 @@ class MapBuilderTool extends Tool implements ITool {
                 n: "rooms",
                 m: "markers",
                 v: "select",
+                u: "stairs",
             };
             if (this.state.mode === "stamp" && event.key.toLowerCase() === "r") {
                 event.preventDefault();
@@ -498,3 +509,5 @@ class MapBuilderTool extends Tool implements ITool {
 }
 
 export const mapBuilderTool = new MapBuilderTool();
+// "Go up/down the stairs" in the token right-click menu
+registerLinkMenu();
