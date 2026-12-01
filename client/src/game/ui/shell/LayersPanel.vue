@@ -19,6 +19,9 @@ import ShellIcon from "./ShellIcon.vue";
 const { t } = useI18n();
 const modals = useModal();
 
+// Embedded in the sidebar: always open, no card look (the sidebar tab is the title)
+const props = defineProps<{ embedded?: boolean }>();
+
 const isDm = computed(() => gameState.reactive.isDm);
 
 // ---------------------------------------------------------------- collapse
@@ -65,7 +68,8 @@ const floors = computed<FloorRow[]>({
 });
 
 // Players only need the panel when there is more than one floor to choose from
-const visible = computed(() => isDm.value || floors.value.length > 1);
+const visible = computed(() => props.embedded === true || isDm.value || floors.value.length > 1);
+const open = computed(() => props.embedded === true || !collapsed.value);
 
 // Floors the user has opened in the panel (the current floor is always open)
 const expanded = ref(new Set<FloorId>());
@@ -259,9 +263,20 @@ async function deleteFloor(floor: Floor): Promise<void> {
 </script>
 
 <template>
-    <section v-if="visible" id="layers-panel" :aria-label="t('game.ui.shell.LayersPanel.title')" @click="closeMenu">
+    <section
+        v-if="visible"
+        id="layers-panel"
+        :class="{ embedded }"
+        :aria-label="t('game.ui.shell.LayersPanel.title')"
+        @click="closeMenu"
+    >
         <header class="lp-header">
+            <span v-if="embedded" class="lp-title lp-title-static">
+                <ShellIcon name="layers" :size="16" />
+                {{ isDm ? t("game.ui.shell.LayersPanel.title") : t("game.ui.shell.LayersPanel.title_player") }}
+            </span>
             <button
+                v-else
                 class="lp-title"
                 :aria-expanded="!collapsed"
                 :title="collapsed ? t('game.ui.shell.LayersPanel.expand') : t('game.ui.shell.LayersPanel.collapse')"
@@ -282,7 +297,7 @@ async function deleteFloor(floor: Floor): Promise<void> {
             </button>
         </header>
 
-        <template v-if="!collapsed">
+        <template v-if="open">
             <form v-if="adding" class="lp-add" @submit.prevent="createFloor">
                 <label class="lp-field">
                     <span>{{ t("game.ui.shell.LayersPanel.new_floor_name") }}</span>
@@ -440,6 +455,19 @@ async function deleteFloor(floor: Floor): Promise<void> {
     color-scheme: var(--pa-color-scheme);
     font-size: 13px;
     user-select: none;
+
+    &.embedded {
+        width: auto;
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        background: none;
+    }
+}
+
+.lp-title-static {
+    cursor: default;
 }
 
 button {

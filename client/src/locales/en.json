@@ -1056,6 +1056,26 @@
                     "title": "Party",
                     "selected": "Selected",
                     "focus_hint": "Played by {player}. Click to select and go to this token."
+                },
+                "sidebar": {
+                    "label": "Sidebar",
+                    "expand": "Show sidebar",
+                    "collapse": "Fold sidebar",
+                    "tab_tool": "Tool options",
+                    "tab_character": "Character",
+                    "tab_layers": "Floors & layers",
+                    "tab_rooms": "Rooms",
+                    "tab_markers": "Markers",
+                    "tab_quick": "Quick settings",
+                    "tool_empty": "This tool has no options. Pick a tool on the left, or select a token for its options.",
+                    "character_empty": "Select a token to see its character and details here.",
+                    "grid_show": "Show grid (everyone)",
+                    "grid_opacity": "Grid opacity (just you)",
+                    "fog_opacity": "Fog darkness (everyone)",
+                    "fog_opacity_hint": "How dark unseen areas look to players. Town mode keeps its own light fog.",
+                    "all_settings": "All settings…",
+                    "markers_on_floor": "Markers on this floor ({n})",
+                    "remove_marker": "Remove marker"
                 }
             },
             "ui": {
