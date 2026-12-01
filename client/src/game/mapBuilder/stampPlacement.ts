@@ -23,7 +23,7 @@ import { propertiesSystem } from "../systems/properties";
 import type { CellChange, EdgeChange } from "./grid";
 import { getPrefab, getProp, placePrefab, propOrigin, propSize, rotatePrefab } from "./stamps";
 import type { CustomStamp, Prefab } from "./stamps";
-import { mapBuilderState } from "./state";
+import { clipboard, mapBuilderState } from "./state";
 import type { StampSelection } from "./state";
 import { styleIdOf } from "./textures";
 import { CELL } from "./walls";
@@ -93,6 +93,13 @@ export interface StampPlan {
     }[];
 }
 
+/** Built-in rooms and buildings, the clipboard, or one of the DM's saved templates. */
+function findPrefab(selection: StampSelection): Prefab | undefined {
+    if (selection.kind === "clipboard") return clipboard.value;
+    if (selection.kind === "template") return mapBuilderState.templates.find((t) => t.id === selection.id);
+    return getPrefab(selection.id);
+}
+
 /** The cells, edges and props the selected stamp would place, centred on a cell. */
 export function planStamp(selection: StampSelection, rotation: number, cx: number, cy: number): StampPlan | undefined {
     if (selection.kind === "prop") {
@@ -136,12 +143,25 @@ export function planStamp(selection: StampSelection, rotation: number, cx: numbe
             ],
         };
     }
-    const base = getPrefab(selection.id);
+    const base = findPrefab(selection);
     if (base === undefined) return undefined;
     const prefab = placePrefab(rotatePrefab(base, rotation), cx, cy);
     return {
         prefab,
         props: prefab.props.map((p) => {
+            if (p.asset !== undefined) {
+                return {
+                    assetId: p.asset.assetId,
+                    fileHash: p.asset.fileHash,
+                    src: getImageSrcFromHash(p.asset.fileHash),
+                    x: p.x,
+                    y: p.y,
+                    w: p.asset.w,
+                    h: p.asset.h,
+                    rot: p.rot,
+                    blocks: p.asset.blocks,
+                };
+            }
             const def = getProp(p.prop)!;
             return {
                 propId: def.id,

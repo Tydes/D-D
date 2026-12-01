@@ -43,16 +43,28 @@ export interface EdgeOverride {
 }
 
 export interface PrefabProp {
+    /** Built-in prop id (ignored when `asset` is set) */
     prop: string;
     x: number;
     y: number;
     /** Quarter turns clockwise */
     rot: number;
+    /** Any image (copied props, saved templates): its asset and unrotated footprint */
+    asset?: { assetId: number; fileHash: string; w: number; h: number; blocks: boolean };
+}
+
+/** Unrotated footprint of a prefab prop. */
+export function prefabPropSize(p: PrefabProp): [number, number] {
+    if (p.asset !== undefined) return [p.asset.w, p.asset.h];
+    const def = getProp(p.prop);
+    return [def?.w ?? 1, def?.h ?? 1];
 }
 
 export interface Prefab {
     id: string;
-    kind: "room" | "building";
+    kind: "room" | "building" | "clipboard" | "template";
+    /** Display name (templates) */
+    name?: string;
     w: number;
     h: number;
     cells: [number, number, FloorStyle][];
@@ -220,8 +232,7 @@ function edgeVertices(key: string): [[number, number], [number, number]] {
 function rotateOnce(prefab: Prefab): Prefab {
     const { w, h } = prefab;
     return {
-        id: prefab.id,
-        kind: prefab.kind,
+        ...prefab,
         w: h,
         h: w,
         cells: prefab.cells.map(([x, y, style]) => [h - 1 - y, x, style]),
@@ -230,9 +241,9 @@ function rotateOnce(prefab: Prefab): Prefab {
             return [edgeFromVertices(rotateVertex(a, h), rotateVertex(b, h)), value];
         }),
         props: prefab.props.map((p) => {
-            const def = getProp(p.prop);
-            const [, ph] = propSize(def?.w ?? 1, def?.h ?? 1, p.rot);
-            return { prop: p.prop, x: h - p.y - ph, y: p.x, rot: (p.rot + 1) % 4 };
+            const [pw, phh] = prefabPropSize(p);
+            const [, ph] = propSize(pw, phh, p.rot);
+            return { ...p, x: h - p.y - ph, y: p.x, rot: (p.rot + 1) % 4 };
         }),
     };
 }

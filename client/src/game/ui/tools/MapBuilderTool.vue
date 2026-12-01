@@ -5,6 +5,8 @@ import { useI18n } from "vue-i18n";
 
 import { assetState } from "../../../assets/state";
 import { getImageSrcFromHash } from "../../../assets/utils";
+import { l2g } from "../../../core/conversions";
+import { toLP } from "../../../core/geometry";
 import { GridType } from "../../../core/grid";
 import { useModal } from "../../../core/plugins/modals/plugin";
 import { mapBuilderSystem } from "../../mapBuilder";
@@ -14,6 +16,17 @@ import { MARKER_TYPES, currentMarkers, loadMarkerHashes, markerHashes } from "..
 import type { MarkerType } from "../../mapBuilder/markers";
 import { roomViews } from "../../mapBuilder/rooms";
 import type { RoomView } from "../../mapBuilder/rooms";
+import {
+    alignProps,
+    clearSelection,
+    copySelection,
+    cutSelection,
+    deleteSelection,
+    duplicateSelection,
+    setMirrorAxes,
+    startPaste,
+} from "../../mapBuilder/selection";
+import type { Alignment } from "../../mapBuilder/selection";
 import { builtInPropSrc, loadCustomStamps, prefabThumbnail, saveCustomStamps } from "../../mapBuilder/stampPlacement";
 import { PREFABS, PROPS } from "../../mapBuilder/stamps";
 import type { CustomStamp } from "../../mapBuilder/stamps";
@@ -53,6 +66,7 @@ const modes: { value: MapBuilderMode; icon: string; key: string }[] = [
     { value: "stamp", icon: "stamp", key: "T" },
     { value: "rooms", icon: "book", key: "N" },
     { value: "markers", icon: "map-location-dot", key: "M" },
+    { value: "select", icon: "border-all", key: "V" },
 ];
 
 // ---- Stamp panel
@@ -211,6 +225,34 @@ const roomMarkers = computed(() => {
     }
     return MARKER_TYPES.filter((m) => counts.has(m)).map((m) => ({ type: m, count: counts.get(m)! }));
 });
+
+// ---- Select mode and symmetry
+
+function selectionAction(action: "copy" | "cut" | "paste" | "duplicate" | "delete" | "clear"): void {
+    if (action === "copy") copySelection();
+    else if (action === "cut") cutSelection();
+    else if (action === "paste") startPaste();
+    else if (action === "duplicate") void duplicateSelection().then(() => mapBuilderTool.invalidate());
+    else if (action === "delete") deleteSelection();
+    else clearSelection();
+    mapBuilderTool.invalidate();
+}
+
+const alignMessage = ref("");
+function align(how: Alignment): void {
+    const n = alignProps(how);
+    alignMessage.value = n === 0 ? t("game.ui.tools.MapBuilderTool.align_none") : "";
+}
+
+const MIRROR_MODES = ["paint", "rect", "erase", "wall", "corridor", "door", "window"];
+function setMirror(mode: "off" | "x" | "y" | "both"): void {
+    if (mode !== "off" && state.mirror === "off") {
+        const centre = l2g(toLP(window.innerWidth / 2, window.innerHeight / 2));
+        setMirrorAxes(centre.x, centre.y);
+    }
+    state.mirror = mode;
+    mapBuilderTool.invalidate();
+}
 
 function selectRoom(anchor: string): void {
     state.selectedRoom = anchor;
@@ -445,6 +487,9 @@ function fillTest(): void {
             </div>
 
             <template v-if="state.mode === 'stamp'">
+                <div v-if="state.stamp.kind === 'clipboard'" class="mb-status mb-status-editing">
+                    {{ t("game.ui.tools.MapBuilderTool.stamp_clipboard") }}
+                </div>
                 <div class="mb-row">
                     <button
                         v-for="tab of stampTabs"
@@ -558,6 +603,62 @@ function fillTest(): void {
                         t("game.ui.tools.MapBuilderTool.rotation", { deg: state.stampRotation * 90 })
                     }}</span>
                 </div>
+            </template>
+
+            <div v-if="MIRROR_MODES.includes(state.mode)" class="mb-row mb-mirror">
+                <span>{{ t("game.ui.tools.MapBuilderTool.mirror") }}</span>
+                <button
+                    v-for="m of ['off', 'x', 'y', 'both'] as const"
+                    :key="m"
+                    class="mb-small"
+                    :class="{ 'mb-mode-active': state.mirror === m }"
+                    :title="t(`game.ui.tools.MapBuilderTool.mirror_${m}_hint`)"
+                    @click="setMirror(m)"
+                >
+                    {{ t(`game.ui.tools.MapBuilderTool.mirror_${m}`) }}
+                </button>
+            </div>
+
+            <template v-if="state.mode === 'select'">
+                <div class="mb-hint">
+                    {{
+                        state.selectionSize === 0
+                            ? t("game.ui.tools.MapBuilderTool.select_empty")
+                            : t("game.ui.tools.MapBuilderTool.select_count", { n: state.selectionSize })
+                    }}
+                </div>
+                <div class="mb-row mb-select-actions">
+                    <button :disabled="state.selectionSize === 0" @click="selectionAction('copy')">
+                        {{ t("game.ui.tools.MapBuilderTool.copy") }}
+                    </button>
+                    <button :disabled="state.selectionSize === 0" @click="selectionAction('cut')">
+                        {{ t("game.ui.tools.MapBuilderTool.cut") }}
+                    </button>
+                    <button :disabled="!state.hasClipboard" @click="selectionAction('paste')">
+                        {{ t("game.ui.tools.MapBuilderTool.paste") }}
+                    </button>
+                    <button :disabled="state.selectionSize === 0" @click="selectionAction('duplicate')">
+                        {{ t("game.ui.tools.MapBuilderTool.duplicate") }}
+                    </button>
+                    <button :disabled="state.selectionSize === 0" @click="selectionAction('delete')">
+                        {{ t("game.ui.tools.MapBuilderTool.delete") }}
+                    </button>
+                    <button :disabled="state.selectionSize === 0" @click="selectionAction('clear')">
+                        {{ t("game.ui.tools.MapBuilderTool.deselect") }}
+                    </button>
+                </div>
+                <div class="mb-heading">{{ t("game.ui.tools.MapBuilderTool.align") }}</div>
+                <div class="mb-row mb-select-actions">
+                    <button
+                        v-for="a of ['grid', 'left', 'centre-x', 'right', 'top', 'centre-y', 'bottom'] as const"
+                        :key="a"
+                        :disabled="state.selectionSize === 0"
+                        @click="align(a)"
+                    >
+                        {{ t(`game.ui.tools.MapBuilderTool.align_${a.replace("-", "_")}`) }}
+                    </button>
+                </div>
+                <div v-if="alignMessage" class="mb-hint">{{ alignMessage }}</div>
             </template>
 
             <template v-if="state.mode === 'markers'">
@@ -1155,6 +1256,23 @@ button {
             width: auto !important;
         }
     }
+}
+
+.mb-select-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    button {
+        padding: 4px 8px;
+        font-size: 0.85em;
+    }
+}
+
+.mb-mirror {
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }
 
 .mb-room-markers {
