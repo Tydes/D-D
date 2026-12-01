@@ -14,7 +14,8 @@ export type MapBuilderMode =
     | "window"
     | "light"
     | "style"
-    | "stamp";
+    | "stamp"
+    | "rooms";
 
 export interface StampSelection {
     kind: "room" | "building" | "prop" | "custom";
@@ -29,6 +30,10 @@ export const grids = new Map<string, FloorGridState>(); // keyed by floor name
 /** Small reactive state used by the toolbar UI. */
 export const mapBuilderState = reactive({
     mode: "paint" as MapBuilderMode,
+    /** Rooms mode: anchor of the room being edited */
+    selectedRoom: undefined as string | undefined,
+    /** Version of the current floor's draft (see refreshUi) */
+    draftVersion: 0,
     corridorWidth: 1 as 1 | 2,
     /** Difficulty used when locking a door (Pick lock: d20 + bonus must reach this). */
     lockDc: 15,

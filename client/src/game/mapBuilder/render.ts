@@ -16,10 +16,11 @@ import { locationSettingsState } from "../systems/settings/location/state";
 
 import { parseCell } from "./grid";
 import { DEFAULT_SUN, DEFAULT_WALLS } from "./grid";
-import type { FloorGridState, GridLayerData, SunSettings, WallSettings } from "./grid";
+import type { FloorGridState, GridLayerData, RoomInfo, SunSettings, WallSettings } from "./grid";
 import type { CellChange, EdgeChange } from "./grid";
 import { traceOutline } from "./outline";
 import type { EdgeSegment, WallPolyline } from "./outline";
+import { roomViews } from "./rooms";
 import { grids, mapBuilderState } from "./state";
 import { WALL_WIDTHS, backgroundPattern, floorPattern, floorStyleOf, wallPattern } from "./textures";
 import { CELL, getDoorStates } from "./walls";
@@ -426,6 +427,50 @@ function drawWalls(
  * "none" leaves the floor's normal background (colour or uploaded image) as it is.
  */
 const OUTSIDE_MAP = "#1b1d21";
+const ROOM_SELECTED = "rgba(79, 191, 139, 0.25)";
+const ROOM_BADGE = "rgba(20, 22, 26, 0.85)";
+const ROOM_BADGE_HIDDEN = "rgba(20, 22, 26, 0.45)";
+
+/**
+ * Room numbers and names. The DM sees every room while the Map Builder is open (and labels marked
+ * "show to players" at all times); players only receive, and see, the rooms marked to show.
+ */
+function drawRoomLabels(
+    ctx: CanvasRenderingContext2D,
+    data: GridLayerData,
+    stored: readonly RoomInfo[] | undefined,
+    zoom: number,
+): void {
+    const dmBuilding = gameState.raw.isDm && mapBuilderState.toolActive;
+    if (!dmBuilding && (stored === undefined || !stored.some((r) => r.show))) return;
+    const views = roomViews(data, stored);
+    if (dmBuilding && mapBuilderState.mode === "rooms" && mapBuilderState.selectedRoom !== undefined) {
+        const selected = views.find((v) => v.anchor === mapBuilderState.selectedRoom);
+        if (selected !== undefined) {
+            ctx.fillStyle = ROOM_SELECTED;
+            for (const [x, y] of selected.cells) ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+        }
+    }
+    // Keep labels readable at any zoom
+    const fontSize = Math.max(11, Math.min(22, 14 / zoom));
+    ctx.font = `600 ${fontSize}px "Open Sans", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const view of views) {
+        if (!view.info.show && !dmBuilding) continue;
+        const text = view.info.name.trim() === "" ? `${view.number}` : `${view.number} · ${view.info.name.trim()}`;
+        const cx = (view.labelCell[0] + 0.5) * CELL;
+        const cy = (view.labelCell[1] + 0.5) * CELL;
+        const w = ctx.measureText(text).width + fontSize;
+        const h = fontSize * 1.6;
+        ctx.fillStyle = view.info.show ? ROOM_BADGE : ROOM_BADGE_HIDDEN;
+        ctx.beginPath();
+        ctx.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(text, cx, cy);
+    }
+}
 const MAP_EDGE = "rgba(0, 0, 0, 0.6)";
 
 export function drawMapBuilderBackground(
@@ -595,6 +640,7 @@ export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId, 
         }
     }
     if (showGhost) drawStampGhost(ctx, preview.stamp!, floor.name);
+    drawRoomLabels(ctx, data, grid.settings.rooms, zoom);
     if (gameState.raw.isDm && mapBuilderState.toolActive && mapBuilderState.mode === "light") {
         drawLightMarkers(ctx, floorId);
     }
