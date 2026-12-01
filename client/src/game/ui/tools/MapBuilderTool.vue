@@ -6,9 +6,10 @@ import { useI18n } from "vue-i18n";
 import { assetState } from "../../../assets/state";
 import { getImageSrcFromHash } from "../../../assets/utils";
 import { GridType } from "../../../core/grid";
+import { useModal } from "../../../core/plugins/modals/plugin";
 import { mapBuilderSystem } from "../../mapBuilder";
-import { DEFAULT_SUN, DEFAULT_WALLS } from "../../mapBuilder/grid";
-import type { CellChange, SunSettings, WallSettings } from "../../mapBuilder/grid";
+import { DEFAULT_SUN, DEFAULT_WALLS, MAP_SIZE_PRESETS, insideMap, parseCell } from "../../mapBuilder/grid";
+import type { CellChange, MapSize, SunSettings, WallSettings } from "../../mapBuilder/grid";
 import { builtInPropSrc, loadCustomStamps, prefabThumbnail, saveCustomStamps } from "../../mapBuilder/stampPlacement";
 import { PREFABS, PROPS } from "../../mapBuilder/stamps";
 import type { CustomStamp } from "../../mapBuilder/stamps";
@@ -128,6 +129,83 @@ async function setBackgroundImage(): Promise<void> {
     if (fileHash === undefined) return;
     setBackground("none");
     floorSystem.setFloorBackground({ id: floor.id }, `pattern(${fileHash},0,0,1,1)`, true);
+}
+
+// ---- Map size (per floor): limits painting, background and fog drawing to one area
+
+type SizePreset = keyof typeof MAP_SIZE_PRESETS | "unlimited" | "custom";
+const modals = useModal();
+
+const mapSize = computed<MapSize | null>(() => floorSettings.value?.size ?? null);
+const sizePreset = computed<SizePreset>(() => {
+    const size = mapSize.value;
+    if (size === null) return "unlimited";
+    for (const [name, n] of Object.entries(MAP_SIZE_PRESETS)) {
+        if (size.w === n && size.h === n) return name as SizePreset;
+    }
+    return "custom";
+});
+const customW = ref(40);
+const customH = ref(30);
+
+/** Painted squares (draft and published) as [x, y]. */
+function paintedCells(): [number, number][] {
+    const grid = floorName.value === undefined ? undefined : mapBuilderSystem.peekGrid(floorName.value);
+    if (grid === undefined) return [];
+    const keys = new Set([...grid.draft.cells.keys(), ...grid.published.cells.keys()]);
+    return [...keys].map((k) => parseCell(k));
+}
+
+/** Keep the current corner; for a first size, centre it on what's already painted. */
+function placeSize(w: number, h: number): MapSize {
+    const current = mapSize.value;
+    if (current !== null) return { x: current.x, y: current.y, w, h };
+    const cells = paintedCells();
+    if (cells.length === 0) return { x: 0, y: 0, w, h };
+    const xs = cells.map(([x]) => x);
+    const ys = cells.map(([, y]) => y);
+    const minX = Math.min(...xs);
+    const minY = Math.min(...ys);
+    const bw = Math.max(...xs) - minX + 1;
+    const bh = Math.max(...ys) - minY + 1;
+    return { x: minX - Math.max(0, Math.floor((w - bw) / 2)), y: minY - Math.max(0, Math.floor((h - bh) / 2)), w, h };
+}
+
+async function applyMapSize(size: MapSize | null): Promise<void> {
+    const name = floorName.value;
+    if (name === undefined) return;
+    if (size !== null) {
+        const outside = paintedCells().filter(([x, y]) => !insideMap(size, x, y));
+        if (outside.length > 0) {
+            const ok = await modals.confirm(
+                t("game.ui.tools.MapBuilderTool.map_size_shrink_title"),
+                t("game.ui.tools.MapBuilderTool.map_size_shrink_question", { count: outside.length }),
+            );
+            if (ok !== true) return;
+            // Erase them in the draft; players keep the old map until you bake
+            mapBuilderSystem.applyDraftChanges(
+                name,
+                outside.map(([x, y]) => [x, y, 0] as CellChange),
+                [],
+            );
+        }
+    }
+    mapBuilderSystem.setSettings(name, { size });
+}
+
+function setSizePreset(preset: SizePreset): void {
+    if (preset === "unlimited") void applyMapSize(null);
+    else if (preset === "custom") {
+        customW.value = mapSize.value?.w ?? 40;
+        customH.value = mapSize.value?.h ?? 30;
+        void applyMapSize(placeSize(customW.value, customH.value));
+    } else void applyMapSize(placeSize(MAP_SIZE_PRESETS[preset], MAP_SIZE_PRESETS[preset]));
+}
+
+function applyCustomSize(): void {
+    const w = Math.max(5, Math.min(500, Math.round(customW.value)));
+    const h = Math.max(5, Math.min(500, Math.round(customH.value)));
+    void applyMapSize(placeSize(w, h));
 }
 
 function setWalls(change: Partial<WallSettings>): void {
@@ -397,6 +475,45 @@ function fillTest(): void {
             </template>
 
             <template v-if="state.mode === 'style'">
+                <div class="mb-heading">{{ t("game.ui.tools.MapBuilderTool.map_size") }}</div>
+                <div class="mb-row mb-size">
+                    <button
+                        v-for="preset of ['small', 'medium', 'large', 'custom', 'unlimited'] as const"
+                        :key="preset"
+                        :class="{ 'mb-mode-active': sizePreset === preset }"
+                        :title="t(`game.ui.tools.MapBuilderTool.map_size_${preset}_hint`)"
+                        @click="setSizePreset(preset)"
+                    >
+                        {{ t(`game.ui.tools.MapBuilderTool.map_size_${preset}`) }}
+                    </button>
+                </div>
+                <div v-if="sizePreset === 'custom'" class="mb-row mb-custom-size">
+                    <input
+                        v-model.number="customW"
+                        type="number"
+                        min="5"
+                        max="500"
+                        :aria-label="t('game.ui.tools.MapBuilderTool.width')"
+                    />
+                    <span>×</span>
+                    <input
+                        v-model.number="customH"
+                        type="number"
+                        min="5"
+                        max="500"
+                        :aria-label="t('game.ui.tools.MapBuilderTool.height')"
+                    />
+                    <button class="mb-small" @click="applyCustomSize">
+                        {{ t("game.ui.tools.MapBuilderTool.apply") }}
+                    </button>
+                </div>
+                <div class="mb-hint">
+                    {{
+                        mapSize === null
+                            ? t("game.ui.tools.MapBuilderTool.map_size_none")
+                            : t("game.ui.tools.MapBuilderTool.map_size_current", { w: mapSize.w, h: mapSize.h })
+                    }}
+                </div>
                 <div class="mb-heading">{{ t("game.ui.tools.MapBuilderTool.background") }}</div>
                 <div class="mb-row mb-swatches">
                     <button
@@ -769,6 +886,27 @@ button {
     input {
         width: auto !important;
         flex: 1;
+    }
+}
+
+.mb-size {
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+    gap: 4px;
+
+    button {
+        padding: 4px 6px;
+        font-size: 0.85em;
+    }
+}
+
+.mb-custom-size {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    input {
+        width: 4.5rem !important;
     }
 }
 

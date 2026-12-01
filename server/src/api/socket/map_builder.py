@@ -210,6 +210,15 @@ async def set_cells(sid: str, raw_data: Any):
 
     with db.atomic():
         grid = _get_or_create_grid(floor)
+        size = _map_size(grid)
+        if size is not None:
+            # Painting outside the chosen map size is ignored; erasing is always allowed
+            changes = [
+                c
+                for c in changes
+                if c[2] == 0
+                or (size["x"] <= c[0] < size["x"] + size["w"] and size["y"] <= c[1] < size["y"] + size["h"])
+            ]
         grid.cells = _apply_cell_changes(grid.cells, changes)
         grid.editing = True
         grid.save()
@@ -566,7 +575,34 @@ def _validate_settings(raw: Any) -> dict[str, Any] | None:
                 return None
             clean_walls["image"] = image
         out["walls"] = clean_walls
+    if "town" in raw:
+        if not isinstance(raw["town"], bool):
+            return None
+        out["town"] = raw["town"]
+    if "size" in raw:
+        size = raw["size"]
+        if size is None:
+            out["size"] = None  # unlimited
+        else:
+            if not isinstance(size, dict):
+                return None
+            vals = [size.get(k) for k in ("x", "y", "w", "h")]
+            nums: list[int] = [v for v in vals if isinstance(v, int) and not isinstance(v, bool)]
+            if len(nums) != 4:
+                return None
+            x, y, w, h = nums
+            if abs(x) > MAX_COORD or abs(y) > MAX_COORD or not (5 <= w <= 500) or not (5 <= h <= 500):
+                return None
+            out["size"] = {"x": x, "y": y, "w": w, "h": h}
     return out
+
+
+def _map_size(grid: Any) -> dict[str, int] | None:
+    try:
+        size = json.loads(grid.settings or "{}").get("size")
+    except ValueError:
+        return None
+    return size if isinstance(size, dict) else None
 
 
 @sio.on("MapBuilder.Settings.Set", namespace=GAME_NS)

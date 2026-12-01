@@ -860,7 +860,24 @@
                     "stamp_remove": "Remove this stamp",
                     "rotate_left": "Rotate left (Shift+R)",
                     "rotate_right": "Rotate right (R)",
-                    "rotation": "Rotation: {deg}°"
+                    "rotation": "Rotation: {deg}°",
+                    "map_size": "Map size",
+                    "map_size_small": "Small",
+                    "map_size_medium": "Medium",
+                    "map_size_large": "Large",
+                    "map_size_custom": "Custom",
+                    "map_size_unlimited": "No limit",
+                    "map_size_small_hint": "30 × 30 squares",
+                    "map_size_medium_hint": "60 × 60 squares",
+                    "map_size_large_hint": "100 × 100 squares",
+                    "map_size_custom_hint": "Choose the width and height yourself",
+                    "map_size_unlimited_hint": "Paint anywhere (slower on big maps)",
+                    "map_size_none": "No size set: you can paint anywhere. Choosing a size keeps the map tidy and quicker to draw.",
+                    "map_size_current": "{w} × {h} squares. Painting stops at the edge; the area outside is shaded.",
+                    "map_size_shrink_title": "Make the map smaller?",
+                    "map_size_shrink_question": "{count} painted squares are outside the new size and will be erased. Players keep the old map until you bake.",
+                    "height": "Height",
+                    "apply": "Apply"
                 }
             },
             "shell": {
@@ -881,7 +898,12 @@
                     "invite": "Invite",
                     "invite_hint": "Copy the invite link for new players",
                     "invite_copied": "Invite link copied. Send it to your players.",
-                    "invite_manual": "Copy this invite link:"
+                    "invite_manual": "Copy this invite link:",
+                    "vision_mode": "How players see this location",
+                    "dungeon": "Dungeon",
+                    "dungeon_hint": "Full fog: players only see what their characters can see",
+                    "town": "Town",
+                    "town_hint": "Outdoors fully visible (faint fog), closed buildings hidden until a door opens; enemies out of sight stay hidden"
                 },
                 "ZoomControl": {
                     "zoom": "Zoom",

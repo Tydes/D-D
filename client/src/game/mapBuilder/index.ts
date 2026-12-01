@@ -12,7 +12,7 @@ import { gameState } from "../systems/game/state";
 
 import { sendBake, sendCells, sendEdges, sendEditing, sendExplored, sendExploredReset, sendSettings } from "./api";
 import type { MapBuilderPublishedData, MapBuilderSetData } from "./api";
-import { FloorGridState, GridLayerData, edgeEquals, parseCell } from "./grid";
+import { FloorGridState, GridLayerData, edgeEquals, parseCell, insideMap } from "./grid";
 import type { CellChange, EdgeChange, EdgeValue, FloorSettings } from "./grid";
 import { clearGeometryCache } from "./render";
 import { grids, mapBuilderState } from "./state";
@@ -85,7 +85,10 @@ class MapBuilderSystem {
 
         const realCells: CellChange[] = [];
         const history: MapBuilderOperation = { type: "mapbuilder", floor: floorName, cells: [], edges: [] };
+        const size = grid.settings.size;
         for (const [x, y, style] of cellChanges) {
+            // Painting stops at the edge of the chosen map size (erasing works everywhere)
+            if (style !== 0 && !insideMap(size, x, y)) continue;
             const before = draft.getCell(x, y);
             if (before === style) continue;
             realCells.push([x, y, style]);

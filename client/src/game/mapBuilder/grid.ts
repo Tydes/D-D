@@ -164,6 +164,24 @@ export interface FloorSettings {
     /** Procedural background behind the map ("none" uses the floor's normal background colour/image). */
     background?: "none" | "parchment" | "stone" | "grass" | "water";
     walls?: WallSettings;
+    /** Town mode: outdoors visible to players, closed buildings hidden (set for every floor of a location). */
+    town?: boolean;
+    /** Map area in squares; null or missing = unlimited. */
+    size?: MapSize | null;
+}
+
+export interface MapSize {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+export const MAP_SIZE_PRESETS = { small: 30, medium: 60, large: 100 } as const;
+
+export function insideMap(size: MapSize | null | undefined, x: number, y: number): boolean {
+    if (size === null || size === undefined) return true;
+    return x >= size.x && x < size.x + size.w && y >= size.y && y < size.y + size.h;
 }
 
 export const DEFAULT_WALLS: WallSettings = { style: "plain", width: "thin" };
