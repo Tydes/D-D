@@ -23,11 +23,10 @@ import { showDefaultContextMenu, showShapeContextMenu } from "./contextmenu/stat
 import LocationBar from "./menu/LocationBar.vue";
 import MenuBar from "./menu/MenuBar.vue";
 import ModalStack from "./ModalStack.vue";
-import SelectionInfo from "./SelectionInfo.vue";
 import CharacterCard from "./shell/CharacterCard.vue";
-import LayersPanel from "./shell/LayersPanel.vue";
 import PartyCard from "./shell/PartyCard.vue";
 import ShellIcon from "./shell/ShellIcon.vue";
+import RightSidebar from "./shell/sidebar/RightSidebar.vue";
 import TopBar from "./shell/TopBar.vue";
 import TurnOrderBar from "./shell/TurnOrderBar.vue";
 import ZoomControl from "./shell/ZoomControl.vue";
@@ -151,12 +150,8 @@ function toggleMenu(): void {
             <div v-if="positionState.reactive.outOfBounds" id="oob" @click="positionSystem.returnToBounds">
                 {{ t("game.ui.ui.return_to_content") }}
             </div>
-            <!-- Right-hand dock: selection info and the active tool's options -->
-            <div id="right-dock">
-                <SelectionInfo />
-                <div id="tool-dock"></div>
-                <LayersPanel />
-            </div>
+            <!-- Right-hand sidebar: tool options, character, layers, rooms, markers, quick settings -->
+            <RightSidebar />
             <div id="turn-order-dock">
                 <TurnOrderBar />
             </div>
@@ -213,35 +208,6 @@ function toggleMenu(): void {
     position: relative;
     min-width: 0;
     min-height: 0;
-}
-
-#right-dock {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 10px;
-    max-height: calc(100% - 76px);
-    overflow-y: auto;
-    // Room for panel shadows and the Draw tool's shape column, which sits left of its panel
-    padding: 0 2px 12px 60px;
-
-    > * {
-        pointer-events: auto;
-    }
-}
-
-#tool-dock {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 10px;
-
-    &:empty {
-        display: none;
-    }
 }
 
 #chat-dock {

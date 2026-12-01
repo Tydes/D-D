@@ -13,11 +13,7 @@ import { mapBuilderSystem } from "../../mapBuilder";
 import { DUNGEON_AREA, generateDungeon } from "../../mapBuilder/generator";
 import type { DungeonSize } from "../../mapBuilder/generator";
 import { DEFAULT_SUN, DEFAULT_WALLS, MAP_SIZE_PRESETS, insideMap, parseCell } from "../../mapBuilder/grid";
-import type { CellChange, EdgeChange, MapSize, RoomInfo, SunSettings, WallSettings } from "../../mapBuilder/grid";
-import { MARKER_TYPES, currentMarkers, loadMarkerHashes, markerHashes } from "../../mapBuilder/markers";
-import type { MarkerType } from "../../mapBuilder/markers";
-import { roomViews } from "../../mapBuilder/rooms";
-import type { RoomView } from "../../mapBuilder/rooms";
+import type { CellChange, EdgeChange, MapSize, SunSettings, WallSettings } from "../../mapBuilder/grid";
 import {
     alignProps,
     clearSelection,
@@ -165,81 +161,6 @@ async function setBackgroundImage(): Promise<void> {
     floorSystem.setFloorBackground({ id: floor.id }, `pattern(${fileHash},0,0,1,1)`, true);
 }
 
-// ---- Rooms (per floor): details are DM-only unless "show to players" is ticked
-
-const rooms = computed<RoomView[]>(() => {
-    void state.settingsVersion;
-    void state.draftVersion;
-    const name = floorName.value;
-    const grid = name === undefined ? undefined : mapBuilderSystem.peekGrid(name);
-    return grid === undefined ? [] : roomViews(grid.draft, grid.settings.rooms);
-});
-const selectedRoom = computed(() => rooms.value.find((r) => r.anchor === state.selectedRoom));
-
-let saveTimer: number | undefined;
-function updateRoom(anchor: string, change: Partial<RoomInfo>): void {
-    const name = floorName.value;
-    if (name === undefined) return;
-    const grid = mapBuilderSystem.peekGrid(name);
-    if (grid === undefined) return;
-    // Store every room that has details, plus this one; anchors follow the current room shapes
-    const list: RoomInfo[] = rooms.value.map((r) => (r.anchor === anchor ? { ...r.info, ...change } : r.info));
-    const keep = list.filter(
-        (r) =>
-            r.name !== "" ||
-            r.description !== "" ||
-            r.notes !== "" ||
-            r.encounter !== "" ||
-            r.show ||
-            r.number !== null,
-    );
-    // Show the change straight away, save once typing pauses
-    mapBuilderSystem.setSettings(name, { rooms: keep }, false);
-    window.clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(() => mapBuilderSystem.setSettings(name, { rooms: keep }), 600);
-}
-
-function onRoomText(field: "name" | "description" | "notes" | "encounter", event: Event): void {
-    if (selectedRoom.value === undefined) return;
-    updateRoom(selectedRoom.value.anchor, { [field]: (event.target as HTMLInputElement).value });
-}
-
-function onRoomNumber(event: Event): void {
-    if (selectedRoom.value === undefined) return;
-    const raw = (event.target as HTMLInputElement).value.trim();
-    const n = Number.parseInt(raw, 10);
-    updateRoom(selectedRoom.value.anchor, {
-        number: raw === "" || Number.isNaN(n) ? null : Math.max(0, Math.min(9999, n)),
-    });
-}
-
-// ---- Markers (DM layer badges); the room editor lists the markers inside the room
-
-watch(
-    () => state.mode,
-    (mode) => {
-        if (mode === "markers" || mode === "rooms") void loadMarkerHashes();
-    },
-    { immediate: true },
-);
-
-function markerSrc(type: MarkerType): string {
-    return builtInPropSrc(`marker-${type}`);
-}
-
-const roomMarkers = computed(() => {
-    void state.markersVersion;
-    void markerHashes.size;
-    const room = selectedRoom.value;
-    if (room === undefined) return [];
-    const cells = new Set(room.cells.map(([x, y]) => `${x},${y}`));
-    const counts = new Map<MarkerType, number>();
-    for (const m of currentMarkers()) {
-        if (cells.has(`${m.cell[0]},${m.cell[1]}`)) counts.set(m.type, (counts.get(m.type) ?? 0) + 1);
-    }
-    return MARKER_TYPES.filter((m) => counts.has(m)).map((m) => ({ type: m, count: counts.get(m)! }));
-});
-
 // ---- Templates: save the selection, stamp it anywhere (kept in this browser)
 
 async function saveSelectionAsTemplate(): Promise<void> {
@@ -365,11 +286,6 @@ function setMirror(mode: "off" | "x" | "y" | "both"): void {
         setMirrorAxes(centre.x, centre.y);
     }
     state.mirror = mode;
-    mapBuilderTool.invalidate();
-}
-
-function selectRoom(anchor: string): void {
-    state.selectedRoom = anchor;
     mapBuilderTool.invalidate();
 }
 
@@ -867,116 +783,6 @@ function fillTest(): void {
                 <div v-if="alignMessage" class="mb-hint">{{ alignMessage }}</div>
             </template>
 
-            <template v-if="state.mode === 'markers'">
-                <div class="mb-row mb-swatches">
-                    <button
-                        v-for="type of MARKER_TYPES"
-                        :key="type"
-                        class="mb-swatch"
-                        :class="{ 'mb-swatch-active': state.markerType === type }"
-                        @click="state.markerType = type"
-                    >
-                        <img :src="markerSrc(type)" alt="" />
-                        <span>{{ t(`game.ui.tools.MapBuilderTool.marker_${type}`) }}</span>
-                    </button>
-                </div>
-            </template>
-
-            <template v-if="state.mode === 'rooms'">
-                <div class="mb-hint">{{ t("game.ui.tools.MapBuilderTool.rooms_hint") }}</div>
-                <div v-if="rooms.length === 0" class="mb-hint">{{ t("game.ui.tools.MapBuilderTool.rooms_none") }}</div>
-                <ul v-else class="mb-room-list">
-                    <li v-for="room of rooms" :key="room.anchor">
-                        <button
-                            :class="{ 'mb-mode-active': room.anchor === state.selectedRoom }"
-                            @click="selectRoom(room.anchor)"
-                        >
-                            <span class="mb-room-number">{{ room.number }}</span>
-                            <span class="mb-room-name">{{
-                                room.info.name || t("game.ui.tools.MapBuilderTool.room_unnamed")
-                            }}</span>
-                            <font-awesome-icon
-                                v-if="room.info.show"
-                                icon="eye"
-                                :title="t('game.ui.tools.MapBuilderTool.room_shown')"
-                            />
-                        </button>
-                    </li>
-                </ul>
-                <div v-if="selectedRoom" :key="selectedRoom.anchor" class="mb-room-editor">
-                    <div class="mb-room-row">
-                        <label>
-                            {{ t("game.ui.tools.MapBuilderTool.room_number") }}
-                            <input
-                                type="number"
-                                min="0"
-                                max="9999"
-                                :value="selectedRoom.info.number ?? ''"
-                                :placeholder="String(selectedRoom.number)"
-                                @change="onRoomNumber"
-                            />
-                        </label>
-                        <label class="mb-room-grow">
-                            {{ t("game.ui.tools.MapBuilderTool.room_name") }}
-                            <input
-                                type="text"
-                                maxlength="80"
-                                :value="selectedRoom.info.name"
-                                @input="onRoomText('name', $event)"
-                            />
-                        </label>
-                    </div>
-                    <label>
-                        {{ t("game.ui.tools.MapBuilderTool.room_description") }}
-                        <textarea
-                            rows="3"
-                            maxlength="4000"
-                            :value="selectedRoom.info.description"
-                            :placeholder="t('game.ui.tools.MapBuilderTool.room_description_hint')"
-                            @input="onRoomText('description', $event)"
-                        ></textarea>
-                    </label>
-                    <label>
-                        {{ t("game.ui.tools.MapBuilderTool.room_notes") }}
-                        <textarea
-                            rows="3"
-                            maxlength="4000"
-                            :value="selectedRoom.info.notes"
-                            @input="onRoomText('notes', $event)"
-                        ></textarea>
-                    </label>
-                    <label>
-                        {{ t("game.ui.tools.MapBuilderTool.room_encounter") }}
-                        <textarea
-                            rows="2"
-                            maxlength="4000"
-                            :value="selectedRoom.info.encounter"
-                            @input="onRoomText('encounter', $event)"
-                        ></textarea>
-                    </label>
-                    <div v-if="roomMarkers.length > 0" class="mb-room-markers">
-                        <span
-                            v-for="m of roomMarkers"
-                            :key="m.type"
-                            :title="t(`game.ui.tools.MapBuilderTool.marker_${m.type}`)"
-                        >
-                            <img :src="markerSrc(m.type)" alt="" />
-                            {{ m.count }} {{ t(`game.ui.tools.MapBuilderTool.marker_${m.type}`) }}
-                        </span>
-                    </div>
-                    <label class="mb-check">
-                        <input
-                            type="checkbox"
-                            :checked="selectedRoom.info.show"
-                            @change="
-                                updateRoom(selectedRoom.anchor, { show: ($event.target as HTMLInputElement).checked })
-                            "
-                        />
-                        {{ t("game.ui.tools.MapBuilderTool.room_show") }}
-                    </label>
-                </div>
-            </template>
-
             <template v-if="state.mode === 'style'">
                 <div class="mb-heading">{{ t("game.ui.tools.MapBuilderTool.map_size") }}</div>
                 <div class="mb-row mb-size">
@@ -1398,76 +1204,6 @@ button {
     }
 }
 
-.mb-room-list {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    max-height: 9rem;
-    margin: 0;
-    padding: 0;
-    overflow-y: auto;
-    list-style: none;
-
-    button {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        width: 100%;
-        padding: 4px 8px;
-        text-align: left;
-    }
-}
-
-.mb-room-number {
-    min-width: 1.6em;
-    font-weight: 700;
-}
-
-.mb-room-name {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.mb-room-editor {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 6px;
-
-    label {
-        display: flex !important;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 2px;
-        font-size: 0.85em;
-        color: var(--pa-muted);
-    }
-
-    textarea,
-    input[type="text"],
-    input[type="number"] {
-        font: inherit;
-        font-size: 1.1em;
-        color: var(--pa-text);
-    }
-
-    textarea {
-        resize: vertical;
-    }
-
-    .mb-check {
-        flex-direction: row;
-        align-items: center;
-        gap: 6px;
-
-        input {
-            width: auto !important;
-        }
-    }
-}
-
 .mb-generate {
     display: flex;
     flex-direction: column;
@@ -1500,37 +1236,6 @@ button {
     display: flex;
     align-items: center;
     gap: 4px;
-}
-
-.mb-room-markers {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 10px;
-    font-size: 0.85em;
-
-    span {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-    }
-
-    img {
-        width: 18px;
-        height: 18px;
-    }
-}
-
-.mb-room-row {
-    display: flex;
-    gap: 6px;
-
-    input[type="number"] {
-        width: 4.5rem !important;
-    }
-}
-
-.mb-room-grow {
-    flex: 1;
 }
 
 .mb-size {
