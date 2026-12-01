@@ -20,6 +20,7 @@ import { propertiesSystem } from "../../systems/properties";
 import { getProperties } from "../../systems/properties/state";
 import { locationSettingsSystem } from "../../systems/settings/location";
 import { locationSettingsState } from "../../systems/settings/location/state";
+import { openAddNpc } from "../npc/state";
 import { openCreateTokenDialog } from "../tokendialog/state";
 
 import { defaultContextLeft, defaultContextTop, showDefaultContextMenu } from "./state";
@@ -95,6 +96,11 @@ function showInitiativeDialog(): boolean {
     return true;
 }
 
+function showAddNpc(): boolean {
+    openAddNpc(l2g(toLP(defaultContextLeft.value, defaultContextTop.value)));
+    return true;
+}
+
 function showTokenDialog(): boolean {
     openCreateTokenDialog({ x: defaultContextLeft.value, y: defaultContextTop.value });
     return true;
@@ -108,6 +114,7 @@ const sections = computed<Section[]>(() => {
             action: bringPlayers,
             disabled: !gameState.reactive.isDm,
         },
+        ...(gameState.reactive.isDm ? [{ title: t("game.ui.npc.add_here"), action: showAddNpc }] : []),
         {
             title: t("game.ui.tools.DefaultContext.create_basic_token"),
             action: showTokenDialog,

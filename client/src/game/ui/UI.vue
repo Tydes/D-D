@@ -23,6 +23,7 @@ import { showDefaultContextMenu, showShapeContextMenu } from "./contextmenu/stat
 import LocationBar from "./menu/LocationBar.vue";
 import MenuBar from "./menu/MenuBar.vue";
 import ModalStack from "./ModalStack.vue";
+import AddNpcDialog from "./npc/AddNpcDialog.vue";
 import PartyCard from "./shell/PartyCard.vue";
 import ShellIcon from "./shell/ShellIcon.vue";
 import RightSidebar from "./shell/sidebar/RightSidebar.vue";
@@ -179,6 +180,7 @@ function toggleMenu(): void {
         <ModalStack />
         <!-- Modals that require immediate attention -->
         <CreateTokenDialog />
+        <AddNpcDialog />
         <div id="teleport-modals"></div>
         <!-- end of main modals -->
     </div>

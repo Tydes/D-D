@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, type DeepReadonly } from "vue";
+import { computed, type DeepReadonly, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { getImageSrcFromHash } from "../../../assets/utils";
 import { getShape } from "../../id";
 import type { IAsset } from "../../interfaces/shapes/asset";
+import { shownHealth, watchHealth } from "../../npc/store";
 import { accessSystem } from "../../systems/access";
 import { gameState } from "../../systems/game/state";
 import { initiativeSystem } from "../../systems/initiative";
@@ -12,6 +13,7 @@ import type { InitiativeData } from "../../systems/initiative/models";
 import { initiativeState } from "../../systems/initiative/state";
 import { openInitiativeDialog } from "../../systems/initiative/ui";
 import { getProperties } from "../../systems/properties/state";
+import HealthChip from "../npc/HealthChip.vue";
 
 import { tokenName } from "./characterSheet";
 import ShellIcon from "./ShellIcon.vue";
@@ -86,6 +88,20 @@ const shown = computed(() =>
         }),
 );
 
+// NPCs in the order: follow their health word (shown beside the name when it's their turn)
+watch(
+    () => entries.value.map((a) => a.localId),
+    (ids) => {
+        for (const id of ids) if (id !== undefined) void watchHealth(id);
+    },
+    { immediate: true },
+);
+const currentHealth = computed(() => {
+    const actor = entries.value[turn.value];
+    if (actor?.localId === undefined || !canSee(actor)) return undefined;
+    return shownHealth(actor.localId);
+});
+
 const currentName = computed(() => {
     const actor = entries.value[turn.value];
     if (actor === undefined) return "";
@@ -121,7 +137,10 @@ const isMyTurn = computed(() => !gameState.reactive.isDm && canAdvance.value);
             <span class="to-label">
                 {{ isMyTurn ? t("game.ui.shell.TurnOrderBar.your_turn") : t("game.ui.shell.TurnOrderBar.now") }}
             </span>
-            <span class="to-now-name">{{ currentName }}</span>
+            <span class="to-now-name">
+                {{ currentName }}
+                <HealthChip v-if="currentHealth" :state="currentHealth.state" />
+            </span>
         </div>
         <button
             v-if="gameState.reactive.isDm"
