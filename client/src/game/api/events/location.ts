@@ -11,12 +11,14 @@ import { locationStore } from "../../../store/location";
 import type { Location } from "../../models/settings";
 import { gameSystem } from "../../systems/game";
 import { playerSystem } from "../../systems/players";
+import { positionSystem } from "../../systems/position";
 import { locationSettingsSystem } from "../../systems/settings/location";
 import { visibilityModeFromString, visionState } from "../../vision/state";
 import { socket } from "../socket";
 
 socket.on("Location.Set", (data: ApiLocation) => {
     locationSettingsSystem.setActiveLocation(data.id);
+    positionSystem.armAutoReturn();
     playerSystem.updatePlayersLocation([playerSystem.getCurrentPlayer()!.name], data.id, false);
 });
 

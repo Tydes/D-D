@@ -87,5 +87,8 @@ export function numberOf(value: DiceValue | undefined): number | undefined {
  */
 export function tokenName(shape: LocalId): string | undefined {
     const name = getProperties(shape)?.name;
-    return name === undefined || name === "" ? undefined : name;
+    // "Unknown Shape" is the placeholder the app gives tokens without a name
+    return name === undefined || name.trim() === "" || name === UNNAMED_PLACEHOLDER ? undefined : name;
 }
+
+export const UNNAMED_PLACEHOLDER = "Unknown Shape";

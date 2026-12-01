@@ -23,7 +23,11 @@ watch(
 );
 
 const hp = computed(() => character.value?.state?.hitPoints);
-const maxHp = computed(() => numberOf(character.value?.hitPointMax));
+// A sheet that hasn't been filled in has 0 max HP: show "–" rather than "0 / 0"
+const maxHp = computed(() => {
+    const max = numberOf(character.value?.hitPointMax);
+    return max === undefined || max <= 0 ? undefined : max;
+});
 const ac = computed(() => numberOf(character.value?.armorClass));
 const hpPercent = computed(() => {
     if (hp.value === undefined || maxHp.value === undefined || maxHp.value <= 0) return 0;
@@ -38,7 +42,8 @@ const hpLevel = computed(() => (hpPercent.value > 50 ? "ok" : hpPercent.value > 
             <div class="cs-hp-text">
                 <span class="cs-label">{{ t("game.ui.shell.CharacterCard.hp") }}</span>
                 <span class="cs-value">
-                    {{ hp?.current ?? "–" }}<span class="cs-max"> / {{ maxHp ?? "–" }}</span>
+                    {{ maxHp === undefined ? "–" : (hp?.current ?? "–")
+                    }}<span class="cs-max"> / {{ maxHp ?? "–" }}</span>
                 </span>
                 <span v-if="(hp?.temp ?? 0) > 0" class="cs-temp">
                     +{{ hp?.temp }} {{ t("game.ui.shell.CharacterCard.temp") }}

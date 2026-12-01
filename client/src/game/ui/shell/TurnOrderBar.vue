@@ -13,6 +13,7 @@ import { initiativeState } from "../../systems/initiative/state";
 import { openInitiativeDialog } from "../../systems/initiative/ui";
 import { getProperties } from "../../systems/properties/state";
 
+import { tokenName } from "./characterSheet";
 import ShellIcon from "./ShellIcon.vue";
 
 type Actor = DeepReadonly<InitiativeData>;
@@ -41,7 +42,9 @@ function nameOf(actor: Actor): string {
     // The full store: the reactive copy only has selected tokens
     const props = getProperties(actor.localId);
     if (props === undefined) return "?";
-    if (props.nameVisible || accessSystem.hasAccessToReactive(actor.localId, "edit")) return props.name;
+    if (props.nameVisible || accessSystem.hasAccessToReactive(actor.localId, "edit")) {
+        return tokenName(actor.localId) ?? t("game.ui.shell.CharacterCard.unnamed");
+    }
     return "?";
 }
 

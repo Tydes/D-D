@@ -366,8 +366,8 @@
                     "add_all_initiative": "Add all to initiative",
                     "move_back": "Move to back",
                     "move_front": "Move to front",
-                    "delete_shapes": "Delete shapes",
-                    "show_props": "Show properties",
+                    "delete_shapes": "Delete",
+                    "show_props": "Edit token…",
                     "remove_marker": "Remove from saved views",
                     "set_marker": "Add to saved views",
                     "no_spawn_set_title": "Could not move shapes",
@@ -400,7 +400,10 @@
                         "text": "Do you wish to keep the original badges?",
                         "no": "No, reset them"
                     },
-                    "mirror": "Mirror"
+                    "mirror": "Mirror",
+                    "show_to_players": "Show to players",
+                    "hide_from_players": "Hide from players",
+                    "more": "More…"
                 }
             },
             "settings": {
@@ -953,6 +956,21 @@
                     "link_take_up": "Go up to {floor}",
                     "link_take_down": "Go down to {floor}",
                     "link_take_ladder": "Climb the ladder to {floor}"
+                },
+                "rail": {
+                    "more": "More tools",
+                    "start_combat": "Start combat (turn order)",
+                    "end_combat": "End combat",
+                    "select": "Click, drag and select tokens",
+                    "pan": "Move the view (or hold the middle mouse button)",
+                    "map_builder": "Paint rooms, walls, doors and furniture",
+                    "draw": "Draw shapes, fog reveal/hide and doors by hand",
+                    "ruler": "Measure distance",
+                    "spell": "Show a spell's area (circle, cone, line…)",
+                    "ping": "Point at a spot for everyone",
+                    "map": "Resize a map image to the grid",
+                    "light": "Place and edit lights",
+                    "vision": "Choose whose vision you see"
                 }
             },
             "shell": {
@@ -1034,7 +1052,7 @@
                 },
                 "CharacterCard": {
                     "title": "Your character",
-                    "unnamed": "Unnamed character",
+                    "unnamed": "Unnamed token",
                     "hp": "HP",
                     "hp_hint": "Hit points (change them in the character sheet)",
                     "temp": "temp",
@@ -1079,7 +1097,9 @@
                     "fog_opacity_hint": "How dark unseen areas look to players. Town mode keeps its own light fog.",
                     "all_settings": "All settings…",
                     "markers_on_floor": "Markers on this floor ({n})",
-                    "remove_marker": "Remove marker"
+                    "remove_marker": "Remove marker",
+                    "dm_los": "Line of sight (just you)",
+                    "dm_los_hint": "On: you see only what the selected tokens can see. Off: you see the whole map."
                 }
             },
             "ui": {

@@ -14,6 +14,8 @@ const state = buildState(
         panX: 0,
         panY: 0,
         performOobCheck: false,
+        // Until this time (ms), a player whose view lands off the map is moved back automatically
+        autoReturnUntil: 0,
     },
 );
 

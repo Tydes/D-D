@@ -25,7 +25,8 @@ import { locationSettingsState } from "../../systems/settings/location/state";
 import { playerSettingsState } from "../../systems/settings/players/state";
 import { uiSystem } from "../../systems/ui";
 import { moveFloor } from "../../temp";
-import { toolMap } from "../../tools/tools";
+import { activeTool, toolMap } from "../../tools/tools";
+import { toolForDigit } from "../../ui/tools/rail";
 
 export async function onKeyDown(event: KeyboardEvent): Promise<void> {
     let eventConsumed = true;
@@ -195,6 +196,11 @@ export async function onKeyDown(event: KeyboardEvent): Promise<void> {
             targetFloor = maxLength - targetFloor;
 
             changeFloor(event, targetFloor);
+        } else if (/^Digit[1-9]$/.test(event.code) && !ctrlOrCmdPressed(event) && !event.altKey && !event.shiftKey) {
+            // 1–9: the tools on the left rail, in order
+            const tool = toolForDigit(Number(event.code.slice(5)));
+            if (tool === undefined) eventConsumed = false;
+            else activeTool.value = tool;
         } else if (event.key === "n") {
             toggleNoteManager();
         } else if (event.key === "c") {
