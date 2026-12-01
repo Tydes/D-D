@@ -425,6 +425,9 @@ function drawWalls(
  * Procedural background behind everything on the map layer (called before the map's own shapes).
  * "none" leaves the floor's normal background (colour or uploaded image) as it is.
  */
+const OUTSIDE_MAP = "#1b1d21";
+const MAP_EDGE = "rgba(0, 0, 0, 0.6)";
+
 export function drawMapBuilderBackground(
     ctx: CanvasRenderingContext2D,
     floorId: FloorId,
@@ -433,15 +436,41 @@ export function drawMapBuilderBackground(
 ): void {
     const floor = floorSystem.getFloor({ id: floorId });
     if (floor === undefined) return;
-    const style = grids.get(floor.name)?.settings.background ?? "none";
-    if (style === "none") return;
+    const settings = grids.get(floor.name)?.settings;
+    const style = settings?.background ?? "none";
+    const size = settings?.size ?? undefined;
+    if (style === "none" && size === undefined) return;
     const { zoom, panX, panY } = positionState.readonly;
     ctx.save();
     ctx.transform(zoom, 0, 0, zoom, panX * zoom, panY * zoom);
-    const pattern = backgroundPattern(ctx, style);
-    if (pattern !== null) {
-        ctx.fillStyle = pattern;
-        ctx.fillRect(-panX, -panY, width / zoom, height / zoom);
+    // Visible world area
+    let x0 = -panX;
+    let y0 = -panY;
+    let x1 = x0 + width / zoom;
+    let y1 = y0 + height / zoom;
+    if (size !== undefined) {
+        // Outside the map: one flat colour (cheap to draw), so the edges are obvious
+        ctx.fillStyle = OUTSIDE_MAP;
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        x0 = Math.max(x0, size.x * CELL);
+        y0 = Math.max(y0, size.y * CELL);
+        x1 = Math.min(x1, (size.x + size.w) * CELL);
+        y1 = Math.min(y1, (size.y + size.h) * CELL);
+    }
+    if (x1 > x0 && y1 > y0) {
+        const pattern = style === "none" ? null : backgroundPattern(ctx, style);
+        if (pattern !== null) {
+            ctx.fillStyle = pattern;
+            ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        } else if (size !== undefined) {
+            // No background chosen: clear the map area back to the floor's own background
+            ctx.clearRect(x0, y0, x1 - x0, y1 - y0);
+        }
+    }
+    if (size !== undefined) {
+        ctx.strokeStyle = MAP_EDGE;
+        ctx.lineWidth = 2 / zoom;
+        ctx.strokeRect(size.x * CELL, size.y * CELL, size.w * CELL, size.h * CELL);
     }
     ctx.restore();
 }

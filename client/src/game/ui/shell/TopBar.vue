@@ -7,6 +7,7 @@ import { baseAdjust } from "../../../core/http";
 import { locationStore } from "../../../store/location";
 import { mapBuilderSystem } from "../../mapBuilder";
 import { mapBuilderState } from "../../mapBuilder/state";
+import { isTownFloor, setTownMode } from "../../mapBuilder/town";
 import { ToolName } from "../../models/tools";
 import { floorState } from "../../systems/floors/state";
 import { gameSystem } from "../../systems/game";
@@ -44,6 +45,12 @@ function bake(): void {
     if (floorName.value === undefined || !canBake.value) return;
     void mapBuilderSystem.bake(floorName.value);
 }
+
+// Town / Dungeon: how players see this location
+const isTown = computed(() => {
+    void mapBuilderState.settingsVersion;
+    return isTownFloor(floorName.value);
+});
 
 function viewAsPlayer(): void {
     activateTool(ToolName.Select);
@@ -133,6 +140,28 @@ function openSettings(): void {
                 </button>
                 <div class="tb-divider"></div>
             </template>
+            <div class="tb-segmented" role="radiogroup" :aria-label="t('game.ui.shell.TopBar.vision_mode')">
+                <button
+                    role="radio"
+                    :aria-checked="!isTown"
+                    :class="{ 'tb-seg-on': !isTown }"
+                    :title="t('game.ui.shell.TopBar.dungeon_hint')"
+                    @click="setTownMode(false)"
+                >
+                    <ShellIcon name="fog" :size="15" />
+                    {{ t("game.ui.shell.TopBar.dungeon") }}
+                </button>
+                <button
+                    role="radio"
+                    :aria-checked="isTown"
+                    :class="{ 'tb-seg-on': isTown }"
+                    :title="t('game.ui.shell.TopBar.town_hint')"
+                    @click="setTownMode(true)"
+                >
+                    <ShellIcon name="town" :size="15" />
+                    {{ t("game.ui.shell.TopBar.town") }}
+                </button>
+            </div>
             <button class="tb-button" :title="t('game.ui.shell.TopBar.view_as_player_hint')" @click="viewAsPlayer">
                 <ShellIcon name="eye" :size="16" />
                 {{ t("game.ui.shell.TopBar.view_as_player") }}
@@ -303,6 +332,38 @@ button {
 
     &:hover {
         border-color: var(--pa-primary);
+    }
+}
+
+.tb-segmented {
+    display: flex;
+    flex: none;
+    padding: 2px;
+    border: solid 1px var(--pa-border);
+    border-radius: 8px;
+    background-color: var(--pa-panel-2);
+
+    button {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        height: 26px;
+        padding: 0 10px;
+        border: none;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--pa-muted);
+        font-size: 12px;
+        font-weight: 600;
+
+        &:hover {
+            color: var(--pa-text);
+        }
+
+        &.tb-seg-on {
+            background-color: var(--pa-primary);
+            color: var(--pa-on-primary);
+        }
     }
 }
 

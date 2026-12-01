@@ -5,6 +5,7 @@ import { FOG_COLOUR } from "../../colour";
 import { getShape } from "../../id";
 import type { IShape } from "../../interfaces/shape";
 import { drawExploredMemory, sampleExplored } from "../../mapBuilder/explored";
+import { drawTownView } from "../../mapBuilder/town";
 import { LayerName } from "../../models/floor";
 import { polygon2path } from "../../rendering/basic";
 import { accessState } from "../../systems/access/state";
@@ -278,6 +279,8 @@ export class FowLightingLayer extends FowLayer {
                 // Map Builder explored memory: record what the player sees now, then paint remembered rooms into the fog
                 sampleExplored(this.ctx, this.floor);
                 drawExploredMemory(this.ctx, this.floor);
+                // Town mode: the outdoors shows through the fog, tokens out of sight stay hidden
+                drawTownView(this.ctx, this.floor);
             }
 
             super.draw(false);
