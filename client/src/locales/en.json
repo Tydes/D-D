@@ -99,7 +99,8 @@
         "background": "Background",
         "mods": "Mods",
         "ok": "Ok",
-        "link": "Link"
+        "link": "Link",
+        "save": "Save"
     },
     "errors": {
         "shape-order-mismatch": "An inconsistency in the shape order was detected on the server. This has been automatically corrected. Please refresh the page to ensure you're seeing the correct order."
@@ -1291,7 +1292,31 @@
                 "health_hurt": "Hurt",
                 "health_bloodied": "Bloodied",
                 "health_critical": "Nearly dead",
-                "health_down": "Down"
+                "health_down": "Down",
+                "roll_check": "Roll a {ability} check",
+                "check": "check",
+                "roll_hit": "Roll to hit",
+                "roll_damage": "Roll damage",
+                "to_hit": "to hit",
+                "damage_roll": "damage",
+                "roll_initiative": "Roll initiative",
+                "initiative_hint": "Adds the NPC to the turn order (players see its name and health word) and rolls d20 + DEX.",
+                "roll_all_initiative": "Roll initiative for all NPCs on this floor",
+                "edit": "Edit stat block",
+                "stop_editing": "Stop editing",
+                "save_mine": "Save to My NPCs",
+                "saved_mine": "Saved ✓",
+                "save_mine_hint": "Keep this stat block in the Add NPC list for this campaign",
+                "rolls_seen_by": "NPC rolls are seen by",
+                "rolls_me": "Just me",
+                "rolls_all": "Everyone",
+                "type": "Type",
+                "alignment": "Alignment",
+                "hp_dice": "HP dice",
+                "edit_entries_hint": "Traits and actions: one per paragraph, written “Name. What it does.” with a blank line between them. Write “Attack Roll: +4” and damage like “(1d6 + 2)” to get roll buttons.",
+                "my_npcs": "My NPCs",
+                "srd_monsters": "SRD monsters",
+                "forget": "Remove from My NPCs"
             }
         },
         "common": {

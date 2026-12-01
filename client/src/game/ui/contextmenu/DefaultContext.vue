@@ -11,6 +11,7 @@ import { useModal } from "../../../core/plugins/modals/plugin";
 import { sendBringPlayers } from "../../api/emits/players";
 import { getGlobalId, getLocalId } from "../../id";
 import { LayerName } from "../../models/floor";
+import { rollInitiativeForFloor } from "../../npc/combat";
 import { FontAwesomeIcon } from "../../shapes/variants/fontAwesomeIcon";
 import { floorSystem } from "../../systems/floors";
 import { floorState } from "../../systems/floors/state";
@@ -101,6 +102,11 @@ function showAddNpc(): boolean {
     return true;
 }
 
+function rollNpcInitiative(): boolean {
+    void rollInitiativeForFloor();
+    return true;
+}
+
 function showTokenDialog(): boolean {
     openCreateTokenDialog({ x: defaultContextLeft.value, y: defaultContextTop.value });
     return true;
@@ -114,7 +120,12 @@ const sections = computed<Section[]>(() => {
             action: bringPlayers,
             disabled: !gameState.reactive.isDm,
         },
-        ...(gameState.reactive.isDm ? [{ title: t("game.ui.npc.add_here"), action: showAddNpc }] : []),
+        ...(gameState.reactive.isDm
+            ? [
+                  { title: t("game.ui.npc.add_here"), action: showAddNpc },
+                  { title: t("game.ui.npc.roll_all_initiative"), action: rollNpcInitiative },
+              ]
+            : []),
         {
             title: t("game.ui.tools.DefaultContext.create_basic_token"),
             action: showTokenDialog,
