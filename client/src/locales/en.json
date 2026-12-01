@@ -1052,7 +1052,7 @@
                 },
                 "CharacterCard": {
                     "title": "Your character",
-                    "unnamed": "Unnamed character",
+                    "unnamed": "Unnamed token",
                     "hp": "HP",
                     "hp_hint": "Hit points (change them in the character sheet)",
                     "temp": "temp",

@@ -126,7 +126,18 @@ class PositionSystem implements System {
     checkOutOfBounds(): void {
         mutable.performOobCheck = false;
         const oob = this.computeOutOfBounds();
+        // Players who arrive looking at nothing (black screen) are taken to their token straight away
+        if (oob && !gameState.raw.isDm && performance.now() < mutable.autoReturnUntil) {
+            mutable.autoReturnUntil = 0;
+            this.returnToBounds();
+            return;
+        }
         if (oob !== $.outOfBounds) $.outOfBounds = oob;
+    }
+
+    /** Called when a location is (re)loaded: for a little while, an off-map view returns by itself. */
+    armAutoReturn(): void {
+        mutable.autoReturnUntil = performance.now() + 10_000;
     }
 
     private computeOutOfBounds(): boolean {
@@ -176,6 +187,18 @@ class PositionSystem implements System {
             if (nearest === undefined) {
                 // find nearest lightsource
                 nearest = this.findNearest(visionState.getAllVisionSources(), (s) => getShape(s.shape));
+            }
+        }
+        if (nearest === undefined && !gameState.raw.isDm) {
+            // A player whose tokens are all on another floor (e.g. after taking the stairs): go to that floor
+            for (const id of accessState.activeTokens.value.get("vision") ?? []) {
+                const shape = getShape(id);
+                const floor = shape?.floor;
+                if (shape === undefined || floor === undefined || floor === floorState.currentFloor.value) continue;
+                floorSystem.selectFloor({ id: floor.id }, true);
+                setCenterPosition(shape.center);
+                $.outOfBounds = false;
+                return;
             }
         }
         if (nearest === undefined) {
