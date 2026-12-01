@@ -10,6 +10,7 @@ import { getImageSrcFromHash } from "../../assets/utils";
 import type { FloorId } from "../models/floor";
 import { LayerName } from "../models/floor";
 import { floorSystem } from "../systems/floors";
+import { floorState } from "../systems/floors/state";
 import { gameState } from "../systems/game/state";
 import { positionState } from "../systems/position/state";
 import { locationSettingsState } from "../systems/settings/location/state";
@@ -434,6 +435,99 @@ const SELECTION_EDGE = "rgba(56, 152, 236, 0.9)";
 const MIRROR_LINE = "rgba(232, 121, 249, 0.85)";
 
 const SECRET_DOOR = "rgba(232, 121, 249, 0.95)";
+const GUIDE_LINE = "rgba(56, 152, 236, 0.55)";
+const LINK_BADGE = "rgba(28, 30, 36, 0.9)";
+
+let guideCache: { key: string; walls: WallPolyline[] } | undefined;
+
+/**
+ * Drawn on every floor, painted or not: stairs/ladders (for everyone), and while the DM has the
+ * Map Builder open, the outline of the floor below as a dashed guide for building the next storey.
+ */
+function drawFloorExtras(ctx: CanvasRenderingContext2D, floorName: string): void {
+    const { zoom, panX, panY } = positionState.readonly;
+    const links = grids.get(floorName)?.settings.links ?? [];
+    const guide = gameState.raw.isDm && mapBuilderState.toolActive ? guideWalls(floorName) : [];
+    if (links.length === 0 && guide.length === 0) return;
+    ctx.save();
+    ctx.transform(zoom, 0, 0, zoom, panX * zoom, panY * zoom);
+    if (guide.length > 0) {
+        ctx.strokeStyle = GUIDE_LINE;
+        ctx.lineWidth = 2 / zoom;
+        ctx.setLineDash([8 / zoom, 6 / zoom]);
+        for (const w of guide) {
+            ctx.beginPath();
+            w.points.forEach(([x, y], i) =>
+                i === 0 ? ctx.moveTo(x * CELL, y * CELL) : ctx.lineTo(x * CELL, y * CELL),
+            );
+            if (w.closed) ctx.closePath();
+            ctx.stroke();
+        }
+        ctx.setLineDash([]);
+    }
+    for (const link of links) {
+        const [x, y] = parseCell(link.cell);
+        const cx = (x + 0.5) * CELL;
+        const cy = (y + 0.5) * CELL;
+        const r = CELL * 0.36;
+        ctx.fillStyle = LINK_BADGE;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = CELL * 0.07;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        if (link.kind === "ladder") {
+            ctx.moveTo(cx - r * 0.35, cy - r * 0.6);
+            ctx.lineTo(cx - r * 0.35, cy + r * 0.6);
+            ctx.moveTo(cx + r * 0.35, cy - r * 0.6);
+            ctx.lineTo(cx + r * 0.35, cy + r * 0.6);
+            for (const f of [-0.3, 0, 0.3]) {
+                ctx.moveTo(cx - r * 0.35, cy + r * f);
+                ctx.lineTo(cx + r * 0.35, cy + r * f);
+            }
+        } else {
+            const d = link.kind === "up" ? -1 : 1;
+            ctx.moveTo(cx, cy - d * r * 0.55);
+            ctx.lineTo(cx, cy + d * r * 0.55);
+            ctx.moveTo(cx - r * 0.4, cy + d * r * 0.15);
+            ctx.lineTo(cx, cy + d * r * 0.55);
+            ctx.lineTo(cx + r * 0.4, cy + d * r * 0.15);
+        }
+        ctx.stroke();
+        // Where it goes
+        const fontSize = Math.max(10, Math.min(18, 12 / zoom));
+        ctx.font = `600 ${fontSize}px "Open Sans", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        const label = link.to;
+        const w = ctx.measureText(label).width + fontSize * 0.8;
+        ctx.fillStyle = LINK_BADGE;
+        ctx.beginPath();
+        ctx.roundRect(cx - w / 2, cy + r + 2, w, fontSize * 1.4, fontSize * 0.7);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(label, cx, cy + r + 2 + fontSize * 0.2);
+    }
+    ctx.restore();
+}
+
+/** Walls of the floor directly below (its draft), traced once per change. */
+function guideWalls(floorName: string): WallPolyline[] {
+    const floors = floorState.raw.floors;
+    const index = floors.findIndex((f) => f.name === floorName);
+    if (index <= 0) return [];
+    const below = floors[index - 1]!.name;
+    const grid = grids.get(below);
+    if (grid === undefined || grid.draft.cells.size === 0) return [];
+    const key = `${below}:${grid.draft.version}`;
+    if (guideCache?.key !== key) {
+        guideCache = { key, walls: traceOutline(grid.draft.cellPoints(), grid.draft.edgeKinds()).walls };
+    }
+    return guideCache.walls;
+}
 
 function drawSecretDoors(ctx: CanvasRenderingContext2D, data: GridLayerData, zoom: number): void {
     for (const [key, value] of data.edges) {
@@ -648,6 +742,7 @@ function drawFloorsPass(ctx: CanvasRenderingContext2D, grid: FloorGridState, geo
 export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId, pass: "floors" | "overlay"): void {
     const floor = floorSystem.getFloor({ id: floorId });
     if (floor === undefined) return;
+    if (pass === "overlay") drawFloorExtras(ctx, floor.name);
     const grid = grids.get(floor.name);
     const showGhost =
         gameState.raw.isDm &&

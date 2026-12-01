@@ -149,6 +149,13 @@ const nameInput = ref<HTMLInputElement | null>(null);
 // The floor we just asked the server for, and where it should go once it arrives
 const pending = ref<{ name: string; placement: "above" | "below"; relativeTo: string } | undefined>();
 
+// One-click names for the usual storeys
+const namePresets = computed(() =>
+    ["upstairs", "basement", "cellar", "attic", "roof"]
+        .map((k) => t(`game.ui.shell.LayersPanel.preset_${k}`))
+        .filter((n) => !floorState.reactive.floors.some((f) => f.name === n)),
+);
+
 function suggestName(): string {
     const names = new Set(floorState.raw.floors.map((f) => f.name));
     for (let i = floorState.raw.floors.length + 1; ; i++) {
@@ -281,6 +288,17 @@ async function deleteFloor(floor: Floor): Promise<void> {
                     <span>{{ t("game.ui.shell.LayersPanel.new_floor_name") }}</span>
                     <input ref="nameInput" v-model="newName" type="text" maxlength="60" />
                 </label>
+                <div class="lp-name-chips">
+                    <button
+                        v-for="preset of namePresets"
+                        :key="preset"
+                        type="button"
+                        class="lp-chip"
+                        @click="newName = preset"
+                    >
+                        {{ preset }}
+                    </button>
+                </div>
                 <div class="lp-placement" role="radiogroup">
                     <label>
                         <input v-model="newPlacement" type="radio" value="above" />
@@ -653,6 +671,24 @@ button {
         color: var(--pa-text);
         font: inherit;
         font-size: 13px;
+    }
+}
+
+.lp-name-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.lp-chip {
+    padding: 2px 8px;
+    border: solid 1px var(--pa-border);
+    border-radius: 999px;
+    background-color: var(--pa-panel);
+    font-size: 11px;
+
+    &:hover {
+        border-color: var(--pa-primary);
     }
 }
 

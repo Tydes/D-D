@@ -939,7 +939,17 @@
                     "generate_replace_title": "Replace this area?",
                     "generate_replace_question": "{count} painted squares in the area will be replaced. You can undo.",
                     "generate_done": "{rooms} rooms and {secrets} secret rooms. Secret doors are marked S (only you see them).",
-                    "secret_door": "Secret door (players see a wall; click it again to reveal)"
+                    "secret_door": "Secret door (players see a wall; click it again to reveal)",
+                    "stairs": "Stairs",
+                    "stairs_hint": "Link floors: pick where the stairs lead and click a square (the same square is linked on both floors). Click stairs again to remove them. A token on the stairs gets “Go up/down” in its right-click menu. While you build, the floor below shows as a dashed blue outline.",
+                    "stairs_to": "Leads to",
+                    "stairs_stairs": "Stairs",
+                    "stairs_ladder": "Ladder",
+                    "stairs_count": "{n} stairs/ladders on this floor.",
+                    "stairs_no_floors": "Add another floor first (Layers panel, +).",
+                    "link_take_up": "Go up to {floor}",
+                    "link_take_down": "Go down to {floor}",
+                    "link_take_ladder": "Climb the ladder to {floor}"
                 }
             },
             "shell": {
@@ -1009,7 +1019,12 @@
                     "players_can_switch": "Players",
                     "players_can_switch_hint": "Players can switch to this floor themselves",
                     "stop_players_switching": "Stop players switching here",
-                    "let_players_switch": "Let players switch here"
+                    "let_players_switch": "Let players switch here",
+                    "preset_upstairs": "Upstairs",
+                    "preset_basement": "Basement",
+                    "preset_cellar": "Cellar",
+                    "preset_attic": "Attic",
+                    "preset_roof": "Roof"
                 },
                 "dock": {
                     "roll_dice": "Roll dice"

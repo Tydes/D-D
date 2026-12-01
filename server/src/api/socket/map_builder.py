@@ -587,6 +587,23 @@ def _validate_settings(raw: Any) -> dict[str, Any] | None:
         if rooms is None:
             return None
         out["rooms"] = rooms
+    if "links" in raw:
+        links = raw["links"]
+        if not isinstance(links, list) or len(links) > 200:
+            return None
+        clean_links: list[dict[str, Any]] = []
+        for link in links:
+            if not isinstance(link, dict):
+                return None
+            cell = link.get("cell")
+            to = link.get("to")
+            kind = link.get("kind")
+            if not isinstance(cell, str) or not ANCHOR_RE.match(cell):
+                return None
+            if not isinstance(to, str) or not 0 < len(to) <= 100 or kind not in ("up", "down", "ladder"):
+                return None
+            clean_links.append({"cell": cell, "to": to, "kind": kind})
+        out["links"] = clean_links
     if "town" in raw:
         if not isinstance(raw["town"], bool):
             return None
@@ -674,6 +691,64 @@ async def set_settings(sid: str, raw_data: Any):
             {"floor": floor.name, "settings": current if tpr.role == Role.DM else public},
             room=psid,
         )
+
+
+# ---------------------------------------------------------------- stairs and ladders
+
+
+@sio.on("MapBuilder.Link.Take", namespace=GAME_NS)
+@auth.login_required(app, sio, "game")
+async def take_link(sid: str, raw_data: Any):
+    """
+    Move a token up or down a staircase/ladder. Players can't move shapes between floors directly, so the
+    server checks: the token is theirs (edit access), it stands on a linked square of its floor, and the
+    link points at a floor of this location. Then it moves the token and tells everyone.
+    """
+    from ...models.access import has_ownership
+    from ..models.shape import ShapeFloorChange
+
+    pr: PlayerRoom = game_state.get(sid)
+    if not isinstance(raw_data, dict):
+        return False
+    uuid = raw_data.get("shape")
+    cell = raw_data.get("cell")
+    if not isinstance(uuid, str) or not isinstance(cell, str) or not ANCHOR_RE.match(cell):
+        return False
+    shape = Shape.get_or_none(Shape.uuid == uuid)
+    if shape is None or shape.layer is None or shape.layer.floor.location != pr.active_location:
+        return False
+    if pr.role != Role.DM and not has_ownership(shape, pr, edit=True):
+        logger.warning(f"{pr.player.name} attempted to move a token they don't control between floors")
+        return False
+    from_floor = shape.layer.floor
+    grid = FloorGrid.get_or_none(FloorGrid.floor == from_floor)
+    if grid is None:
+        return False
+    links = json.loads(grid.settings or "{}").get("links") or []
+    link = next((lk for lk in links if isinstance(lk, dict) and lk.get("cell") == cell), None)
+    if link is None:
+        return False
+    # The token must actually be near the stairs (its reference point within a couple of squares)
+    cx, cy = (int(v) for v in cell.split(","))
+    size = grid.cell_size or 50
+    if abs(shape.x - cx * size) > 2 * size or abs(shape.y - cy * size) > 2 * size:
+        return False
+    to_floor = Floor.get_or_none(location=pr.active_location, name=link.get("to"))
+    if to_floor is None:
+        return False
+    layer = Layer.get_or_none(floor=to_floor, name=shape.layer.name)
+    if layer is None:
+        return False
+    with db.atomic():
+        old_layer = shape.layer
+        old_index = shape.index
+        shape.layer = layer
+        shape.index = layer.shapes.count()
+        shape.save()
+        Shape.update(index=Shape.index - 1).where((Shape.layer == old_layer) & (Shape.index >= old_index)).execute()
+    data = ShapeFloorChange(uuids=[uuid], floor=to_floor.name)
+    await _send_game("Shapes.Floor.Change", data.model_dump(), room=pr.active_location.get_path())
+    return True
 
 
 # ---------------------------------------------------------------- built-in stamps

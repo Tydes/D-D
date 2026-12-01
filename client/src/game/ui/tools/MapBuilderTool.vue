@@ -78,7 +78,8 @@ const modes: { value: MapBuilderMode; icon: string; key: string }[] = [
     { value: "stamp", icon: "stamp", key: "T" },
     { value: "rooms", icon: "book", key: "N" },
     { value: "markers", icon: "map-location-dot", key: "M" },
-    { value: "select", icon: "border-all", key: "V" },
+    { value: "select", icon: "cut", key: "V" },
+    { value: "stairs", icon: "dungeon", key: "U" },
 ];
 
 // ---- Stamp panel
@@ -320,6 +321,24 @@ async function generate(newSeed: boolean): Promise<void> {
         secrets: dungeon.secretRooms,
     });
 }
+
+// ---- Stairs and ladders between floors
+
+const otherFloors = computed(() =>
+    floorState.reactive.floors.filter((f) => f.name !== floorName.value).map((f) => f.name),
+);
+watch(
+    otherFloors,
+    (names) => {
+        if (!names.includes(state.linkTarget)) state.linkTarget = names[0] ?? "";
+    },
+    { immediate: true },
+);
+const floorLinks = computed(() => {
+    void state.settingsVersion;
+    const name = floorName.value;
+    return name === undefined ? [] : (mapBuilderSystem.peekGrid(name)?.settings.links ?? []);
+});
 
 // ---- Select mode and symmetry
 
@@ -767,6 +786,39 @@ function fillTest(): void {
                     {{ t(`game.ui.tools.MapBuilderTool.mirror_${m}`) }}
                 </button>
             </div>
+
+            <template v-if="state.mode === 'stairs'">
+                <div v-if="otherFloors.length === 0" class="mb-hint">
+                    {{ t("game.ui.tools.MapBuilderTool.stairs_no_floors") }}
+                </div>
+                <template v-else>
+                    <div class="mb-row">
+                        <span>{{ t("game.ui.tools.MapBuilderTool.stairs_to") }}</span>
+                        <select v-model="state.linkTarget">
+                            <option v-for="f of otherFloors" :key="f" :value="f">{{ f }}</option>
+                        </select>
+                    </div>
+                    <div class="mb-row">
+                        <button
+                            class="mb-small"
+                            :class="{ 'mb-mode-active': !state.linkLadder }"
+                            @click="state.linkLadder = false"
+                        >
+                            {{ t("game.ui.tools.MapBuilderTool.stairs_stairs") }}
+                        </button>
+                        <button
+                            class="mb-small"
+                            :class="{ 'mb-mode-active': state.linkLadder }"
+                            @click="state.linkLadder = true"
+                        >
+                            {{ t("game.ui.tools.MapBuilderTool.stairs_ladder") }}
+                        </button>
+                    </div>
+                    <div class="mb-hint">
+                        {{ t("game.ui.tools.MapBuilderTool.stairs_count", { n: floorLinks.length }) }}
+                    </div>
+                </template>
+            </template>
 
             <template v-if="state.mode === 'select'">
                 <div class="mb-hint">
