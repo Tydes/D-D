@@ -15,7 +15,8 @@ export type MapBuilderMode =
     | "light"
     | "style"
     | "stamp"
-    | "rooms";
+    | "rooms"
+    | "markers";
 
 export interface StampSelection {
     kind: "room" | "building" | "prop" | "custom";
@@ -38,6 +39,10 @@ export const mapBuilderState = reactive({
     /** Difficulty used when locking a door (Pick lock: d20 + bonus must reach this). */
     lockDc: 15,
     lightPreset: "torch" as LightPreset,
+    /** Markers mode: which marker a click places */
+    markerType: "encounter" as "encounter" | "trap" | "treasure" | "monster" | "npc",
+    /** Bumped when markers are added or removed, so the room panel recounts */
+    markersVersion: 0,
     /** Floor style used by Paint, Rectangle and Corridor */
     floorStyle: "plain" as FloorStyle,
     /** Stamp palette */

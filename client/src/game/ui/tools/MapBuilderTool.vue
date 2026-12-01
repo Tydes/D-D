@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -10,6 +10,8 @@ import { useModal } from "../../../core/plugins/modals/plugin";
 import { mapBuilderSystem } from "../../mapBuilder";
 import { DEFAULT_SUN, DEFAULT_WALLS, MAP_SIZE_PRESETS, insideMap, parseCell } from "../../mapBuilder/grid";
 import type { CellChange, MapSize, RoomInfo, SunSettings, WallSettings } from "../../mapBuilder/grid";
+import { MARKER_TYPES, currentMarkers, loadMarkerHashes, markerHashes } from "../../mapBuilder/markers";
+import type { MarkerType } from "../../mapBuilder/markers";
 import { roomViews } from "../../mapBuilder/rooms";
 import type { RoomView } from "../../mapBuilder/rooms";
 import { builtInPropSrc, loadCustomStamps, prefabThumbnail, saveCustomStamps } from "../../mapBuilder/stampPlacement";
@@ -50,6 +52,7 @@ const modes: { value: MapBuilderMode; icon: string; key: string }[] = [
     { value: "style", icon: "palette", key: "S" },
     { value: "stamp", icon: "stamp", key: "T" },
     { value: "rooms", icon: "book", key: "N" },
+    { value: "markers", icon: "map-location-dot", key: "M" },
 ];
 
 // ---- Stamp panel
@@ -181,6 +184,33 @@ function onRoomNumber(event: Event): void {
         number: raw === "" || Number.isNaN(n) ? null : Math.max(0, Math.min(9999, n)),
     });
 }
+
+// ---- Markers (DM layer badges); the room editor lists the markers inside the room
+
+watch(
+    () => state.mode,
+    (mode) => {
+        if (mode === "markers" || mode === "rooms") void loadMarkerHashes();
+    },
+    { immediate: true },
+);
+
+function markerSrc(type: MarkerType): string {
+    return builtInPropSrc(`marker-${type}`);
+}
+
+const roomMarkers = computed(() => {
+    void state.markersVersion;
+    void markerHashes.size;
+    const room = selectedRoom.value;
+    if (room === undefined) return [];
+    const cells = new Set(room.cells.map(([x, y]) => `${x},${y}`));
+    const counts = new Map<MarkerType, number>();
+    for (const m of currentMarkers()) {
+        if (cells.has(`${m.cell[0]},${m.cell[1]}`)) counts.set(m.type, (counts.get(m.type) ?? 0) + 1);
+    }
+    return MARKER_TYPES.filter((m) => counts.has(m)).map((m) => ({ type: m, count: counts.get(m)! }));
+});
 
 function selectRoom(anchor: string): void {
     state.selectedRoom = anchor;
@@ -530,6 +560,21 @@ function fillTest(): void {
                 </div>
             </template>
 
+            <template v-if="state.mode === 'markers'">
+                <div class="mb-row mb-swatches">
+                    <button
+                        v-for="type of MARKER_TYPES"
+                        :key="type"
+                        class="mb-swatch"
+                        :class="{ 'mb-swatch-active': state.markerType === type }"
+                        @click="state.markerType = type"
+                    >
+                        <img :src="markerSrc(type)" alt="" />
+                        <span>{{ t(`game.ui.tools.MapBuilderTool.marker_${type}`) }}</span>
+                    </button>
+                </div>
+            </template>
+
             <template v-if="state.mode === 'rooms'">
                 <div class="mb-hint">{{ t("game.ui.tools.MapBuilderTool.rooms_hint") }}</div>
                 <div v-if="rooms.length === 0" class="mb-hint">{{ t("game.ui.tools.MapBuilderTool.rooms_none") }}</div>
@@ -602,6 +647,16 @@ function fillTest(): void {
                             @input="onRoomText('encounter', $event)"
                         ></textarea>
                     </label>
+                    <div v-if="roomMarkers.length > 0" class="mb-room-markers">
+                        <span
+                            v-for="m of roomMarkers"
+                            :key="m.type"
+                            :title="t(`game.ui.tools.MapBuilderTool.marker_${m.type}`)"
+                        >
+                            <img :src="markerSrc(m.type)" alt="" />
+                            {{ m.count }} {{ t(`game.ui.tools.MapBuilderTool.marker_${m.type}`) }}
+                        </span>
+                    </div>
                     <label class="mb-check">
                         <input
                             type="checkbox"
@@ -1099,6 +1154,24 @@ button {
         input {
             width: auto !important;
         }
+    }
+}
+
+.mb-room-markers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-size: 0.85em;
+
+    span {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    img {
+        width: 18px;
+        height: 18px;
     }
 }
 

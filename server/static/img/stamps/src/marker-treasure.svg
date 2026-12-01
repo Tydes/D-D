@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Map Builder DM marker: original art for this project -->
+<circle cx="64" cy="64" r="56" fill="#b7950b" stroke="#1d1a17" stroke-width="6"/>
+<circle cx="64" cy="64" r="47" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="3"/>
+<g fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M40 50 L52 36 H76 L88 50 L64 94 Z"/><path d="M40 50 H88 M52 36 L64 50 L76 36 M64 50 V94"/>
+</g>
+</svg>

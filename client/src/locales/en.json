@@ -889,7 +889,14 @@
                     "room_description_hint": "What the players see when they walk in…",
                     "room_notes": "DM notes (only you see these)",
                     "room_encounter": "Encounter",
-                    "room_show": "Show number and name to players"
+                    "room_show": "Show number and name to players",
+                    "markers": "Markers",
+                    "markers_hint": "DM-only markers: pick one and click the map to place it; click a marker to remove it. Players never see these. They're listed on the room they're in (Rooms, N).",
+                    "marker_encounter": "Encounter",
+                    "marker_trap": "Trap",
+                    "marker_treasure": "Treasure",
+                    "marker_monster": "Monster",
+                    "marker_npc": "NPC"
                 }
             },
             "shell": {
