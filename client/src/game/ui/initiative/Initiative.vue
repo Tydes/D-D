@@ -399,6 +399,7 @@ function n(e: any): number {
     <Modal
         :visible="initiativeState.reactive.showInitiative"
         :mask="false"
+        colour="var(--pa-panel)"
         extra-class="initiative-modal"
         @close="close"
     >
@@ -532,6 +533,7 @@ function n(e: any): number {
                                                             v-if="actor.effects.length > 0"
                                                             :value="actor.effects.length"
                                                             :fixed-width="1"
+                                                            color="var(--pa-text)"
                                                         />
                                                     </Transition>
                                                 </div>
@@ -682,7 +684,11 @@ function n(e: any): number {
                     </div>
                     <div class="initiative-round-display">
                         <div>{{ t("game.ui.initiative.round_N") }}</div>
-                        <RollingCounter :value="initiativeState.reactive.roundCounter" :fixed-width="2" />
+                        <RollingCounter
+                            :value="initiativeState.reactive.roundCounter"
+                            :fixed-width="2"
+                            color="var(--pa-text)"
+                        />
                     </div>
                     <div class="initiative-bar-button" :title="t('game.ui.initiative.next')" @click="nextTurn">
                         <font-awesome-icon icon="chevron-right" />
@@ -720,7 +726,11 @@ function n(e: any): number {
             <div v-else>
                 <div class="initiative-round-display">
                     <div>{{ t("game.ui.initiative.round_N") }}</div>
-                    <RollingCounter :value="initiativeState.reactive.roundCounter" :fixed-width="2" />
+                    <RollingCounter
+                        :value="initiativeState.reactive.roundCounter"
+                        :fixed-width="2"
+                        color="var(--pa-text)"
+                    />
                 </div>
             </div>
             <div id="initiative-settings" :title="t('game.ui.initiative.settings')" @click="openSettings">
@@ -1373,5 +1383,32 @@ function n(e: any): number {
 .fade-enter-active,
 .fade-leave-active {
     transition: all 0.15s ease;
+}
+</style>
+
+<style scoped lang="scss">
+// Theme the old PlanarAlly window so it matches the rest of the app
+.modal-header {
+    border-bottom: solid 1px var(--pa-border);
+    background-color: var(--pa-panel-2);
+    color: var(--pa-text);
+    font-size: 16px;
+}
+
+.modal-body {
+    color: var(--pa-text);
+}
+
+#initiative-list {
+    scrollbar-color: var(--pa-primary) var(--pa-panel);
+
+    > div:nth-child(odd) {
+        background-color: var(--pa-panel-2);
+        scrollbar-color: var(--pa-primary) var(--pa-panel-2);
+    }
+}
+
+.initiative-entry {
+    outline-color: var(--pa-border);
 }
 </style>

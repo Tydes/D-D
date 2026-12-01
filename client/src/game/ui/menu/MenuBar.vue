@@ -1,33 +1,22 @@
 <script setup lang="ts">
-import { computed, toRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
 import type { LocalId } from "../../../core/id";
-import { coreStore } from "../../../store/core";
 import { clearGame } from "../../clear";
-import { setCenterPosition } from "../../position";
 import { toggleAssetManager } from "../../systems/assets/ui";
-import { clientSystem } from "../../systems/client";
-import type { ClientId } from "../../systems/client/models";
 import { compendiumSystem } from "../../systems/compendium";
 import { compendiumState } from "../../systems/compendium/state";
 import { gameState } from "../../systems/game/state";
 import { markerSystem } from "../../systems/markers";
 import { markerState } from "../../systems/markers/state";
 import { toggleNoteManager } from "../../systems/notes/ui";
-import { playerState } from "../../systems/players/state";
 import { getProperties } from "../../systems/properties/state";
-import { uiSystem } from "../../systems/ui";
-import { ClientSettingCategory } from "../settings/client/categories";
-import { DmSettingCategory } from "../settings/dm/categories";
 
 import Characters from "./Characters.vue";
 
 const router = useRouter();
 const { t } = useI18n();
-
-const username = toRef(coreStore.state, "username");
 
 async function exit(): Promise<void> {
     clearGame("leaving");
@@ -60,32 +49,6 @@ function nameMarker(marker: LocalId): string {
         return "";
     }
 }
-
-const clientInfo = computed(() => {
-    const info = [];
-    for (const [playerId, player] of playerState.reactive.players) {
-        const clients = [...clientSystem.getClients(playerId)];
-        if (clients.length > 0) info.push({ player, client: clients[0]! });
-    }
-    return info;
-});
-
-function jumpToClient(client: ClientId): void {
-    const location = clientSystem.getClientLocation(client);
-    if (location === undefined) return;
-
-    setCenterPosition(location);
-}
-
-// Both open the one Settings window, on the room settings or on My display
-const openDmSettings = (): void => {
-    uiSystem.setClientTab(DmSettingCategory.Admin);
-    uiSystem.showDmSettings(true);
-};
-const openClientSettings = (): void => {
-    uiSystem.setClientTab(ClientSettingCategory.Appearance);
-    uiSystem.showClientSettings(true);
-};
 </script>
 
 <template>
@@ -109,47 +72,23 @@ const openClientSettings = (): void => {
             >
                 {{ t("common.compendium") }}
             </button>
-            <template v-if="gameState.isDmOrFake.value">
-                <!-- DM SETTINGS -->
-                <button class="menu-accordion" @click="openDmSettings">
-                    {{ t("game.ui.menu.MenuBar.dm_settings") }}
-                </button>
-                <!-- PLAYERS -->
-                <button class="menu-accordion">{{ t("common.players") }}</button>
-                <div class="menu-accordion-panel">
-                    <div id="menu-players" class="menu-accordion-subpanel">
-                        <template v-for="info of clientInfo" :key="info.client">
-                            <div v-if="info.player.name !== username" style="cursor: pointer">
-                                <div class="menu-accordion-subpanel-text" @click="jumpToClient(info.client)">
-                                    {{ info.player.name }}
-                                </div>
-                            </div>
-                        </template>
-                        <div v-if="clientInfo.length === 0">{{ t("game.ui.menu.MenuBar.no_players") }}</div>
-                    </div>
-                </div>
-            </template>
-            <!-- MARKERS -->
-            <button class="menu-accordion">{{ t("common.markers") }}</button>
+            <!-- SAVED VIEWS (PlanarAlly's camera markers; not the Map Builder's DM markers) -->
+            <button class="menu-accordion">{{ t("game.ui.menu.MenuBar.saved_views") }}</button>
             <div class="menu-accordion-panel">
                 <div id="menu-markers" class="menu-accordion-subpanel">
                     <div v-for="marker of markerState.reactive.markers.values()" :key="marker" style="cursor: pointer">
                         <div class="menu-accordion-subpanel-text" @click="jumpToMarker(marker)">
                             {{ nameMarker(marker) || "[?]" }}
                         </div>
-                        <div :title="t('game.ui.menu.MenuBar.delete_marker')" @click="delMarker(marker)">
+                        <div :title="t('game.ui.menu.MenuBar.delete_saved_view')" @click="delMarker(marker)">
                             <font-awesome-icon icon="minus-square" />
                         </div>
                     </div>
                     <div v-if="markerState.reactive.markers.size === 0">
-                        {{ t("game.ui.menu.MenuBar.no_markers") }}
+                        {{ t("game.ui.menu.MenuBar.no_saved_views") }}
                     </div>
                 </div>
             </div>
-            <!-- CLIENT SETTINGS -->
-            <button class="menu-accordion" @click="openClientSettings">
-                {{ t("game.ui.menu.MenuBar.client_settings") }}
-            </button>
         </div>
         <div
             class="menu-accordion"

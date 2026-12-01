@@ -39,7 +39,7 @@ import {
     InitiativeTurnDirection,
 } from "./models";
 import { initiativeState } from "./state";
-import { closeInitiativeDialog, openInitiativeDialog } from "./ui";
+import { closeInitiativeDialog } from "./ui";
 
 const { mutableReactive: $, mutable } = initiativeState;
 
@@ -151,10 +151,8 @@ class InitiativeSystem implements ShapeSystem<CommonInitiativeData | undefined> 
 
     setActive(isActive: boolean): void {
         $.isActive = isActive;
-        if (playerSettingsState.raw.initiativeOpenOnActivate.value) {
-            if (isActive) openInitiativeDialog(false);
-            else closeInitiativeDialog();
-        }
+        // The turn bar shows combat; the full list only opens when asked for (turn bar's list button)
+        if (!isActive) closeInitiativeDialog();
         if (isActive) {
             if (accessState.raw.activeTokenFilters === undefined) mutable.activeTokensBackup = undefined;
             else mutable.activeTokensBackup = new Set(accessState.raw.activeTokenFilters.get("vision") ?? []);

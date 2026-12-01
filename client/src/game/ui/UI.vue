@@ -23,7 +23,6 @@ import { showDefaultContextMenu, showShapeContextMenu } from "./contextmenu/stat
 import LocationBar from "./menu/LocationBar.vue";
 import MenuBar from "./menu/MenuBar.vue";
 import ModalStack from "./ModalStack.vue";
-import CharacterCard from "./shell/CharacterCard.vue";
 import PartyCard from "./shell/PartyCard.vue";
 import ShellIcon from "./shell/ShellIcon.vue";
 import RightSidebar from "./shell/sidebar/RightSidebar.vue";
@@ -158,7 +157,6 @@ function toggleMenu(): void {
             <!-- Bottom left: the player's character card, chat and dice -->
             <div id="chat-dock">
                 <PartyCard />
-                <CharacterCard />
                 <div class="chat-row">
                     <Chat v-if="roomState.reactive.enableChat" />
                     <button

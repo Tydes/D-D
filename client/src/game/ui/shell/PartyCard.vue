@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The DM's view of the party: every token a player controls, with HP and AC,
-// plus a card for a selected NPC that has a character sheet.
+// The party, bottom left, for everyone: every token a player controls, with HP and AC and a sheet button.
+// Players see their own characters first. Details of a selected token are in the sidebar's Character tab.
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -15,7 +15,6 @@ import { floorState } from "../../systems/floors/state";
 import { gameState } from "../../systems/game/state";
 import { playerState } from "../../systems/players/state";
 import { selectedSystem } from "../../systems/selected";
-import { selectedState } from "../../systems/selected/state";
 
 import { canOpenCharacterSheet, getCharacterService, openCharacterSheet, tokenName } from "./characterSheet";
 import CharacterStats from "./CharacterStats.vue";
@@ -29,7 +28,9 @@ let timer: number | undefined;
 onMounted(() => (timer = window.setInterval(() => tick.value++, 2000)));
 onUnmounted(() => window.clearInterval(timer));
 
-const visible = computed(() => gameState.reactive.isDm);
+const isDm = computed(() => gameState.reactive.isDm);
+// The tokens this client controls (players: their characters)
+const owned = computed(() => new Set(accessState.reactive.ownedTokens.get("edit") ?? []));
 
 const playerNames = computed(
     () => new Set([...playerState.reactive.players.values()].filter((p) => p.role === Role.Player).map((p) => p.name)),
@@ -39,21 +40,32 @@ interface Member {
     id: LocalId;
     name: string;
     owners: string[];
+    mine: boolean;
 }
 
 const party = computed<Member[]>(() => {
     void tick.value;
-    if (!visible.value) return [];
     const members: Member[] = [];
+    const mine = isDm.value ? new Set<LocalId>() : owned.value;
     for (const id of accessState.mutable.access.keys()) {
         if (getShape(id) === undefined) continue;
         const owners = [...accessSystem.getOwners(id)].filter(
             (user) => playerNames.value.has(user) && accessSystem.getAccess(id, user)?.edit === true,
         );
-        if (owners.length === 0) continue;
-        members.push({ id, name: displayName(id), owners });
+        if (owners.length === 0 && !mine.has(id)) continue;
+        members.push({ id, name: displayName(id), owners, mine: mine.has(id) });
     }
-    return members.toSorted((a, b) => a.owners[0]!.localeCompare(b.owners[0]!) || a.name.localeCompare(b.name));
+    // A player's own tokens may not be in the access list they get; add them
+    for (const id of mine) {
+        if (members.some((m) => m.id === id) || getShape(id) === undefined) continue;
+        members.push({ id, name: displayName(id), owners: [], mine: true });
+    }
+    return members.toSorted(
+        (a, b) =>
+            Number(b.mine) - Number(a.mine) ||
+            (a.owners[0] ?? "").localeCompare(b.owners[0] ?? "") ||
+            a.name.localeCompare(b.name),
+    );
 });
 
 // Names from the character sheets, filled in by each row's stats
@@ -71,20 +83,17 @@ function displayName(id: LocalId): string {
 }
 
 const hasService = computed(() => getCharacterService() !== undefined);
-
-// A selected token outside the party that has a character sheet (an NPC, say)
-const npc = computed<LocalId | undefined>(() => {
-    void tick.value;
-    const focus = selectedState.reactive.focus;
-    if (focus === undefined || party.value.some((m) => m.id === focus)) return undefined;
-    const read = getCharacterService()?.read;
-    if (read === undefined) return undefined;
-    return read(focus) === undefined ? undefined : focus;
-});
+// Players only see numbers for their own characters (other sheets aren't theirs to read)
+function showStats(member: Member): boolean {
+    return hasService.value && (isDm.value || member.mine);
+}
 
 const collapsed = ref(false);
 
-function focusToken(id: LocalId): void {
+function focusToken(member: Member): void {
+    // Players can only jump to their own characters
+    if (!isDm.value && !member.mine) return;
+    const id = member.id;
     const shape = getShape(id);
     if (shape === undefined) return;
     const floor = shape.floor;
@@ -103,19 +112,7 @@ function open(id: LocalId): void {
 </script>
 
 <template>
-    <div v-if="visible && (party.length > 0 || npc !== undefined)" class="party-stack">
-        <section v-if="npc !== undefined" class="party-card" :aria-label="t('game.ui.shell.PartyCard.selected')">
-            <header class="pc-header">
-                <span class="pc-title">{{ displayName(npc) }}</span>
-                <span class="pc-tag">{{ t("game.ui.shell.PartyCard.selected") }}</span>
-            </header>
-            <CharacterStats v-if="hasService" :key="npc" :shape="npc" @name="setSheetName(npc, $event)" />
-            <button v-if="canOpenCharacterSheet(npc)" class="pc-open" @click="open(npc)">
-                <ShellIcon name="note" :size="15" />
-                {{ t("game.ui.shell.CharacterCard.open_sheet") }}
-            </button>
-        </section>
-
+    <div v-if="party.length > 0" class="party-stack">
         <section v-if="party.length > 0" class="party-card" :aria-label="t('game.ui.shell.PartyCard.title')">
             <button class="pc-header pc-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
                 <ShellIcon :name="collapsed ? 'chevronRight' : 'chevronDown'" :size="14" />
@@ -123,17 +120,22 @@ function open(id: LocalId): void {
                 <span class="pc-tag">{{ party.length }}</span>
             </button>
             <ul v-if="!collapsed" class="pc-list">
-                <li v-for="member of party" :key="member.id" class="pc-member">
+                <li v-for="member of party" :key="member.id" class="pc-member" :class="{ 'pc-mine': member.mine }">
                     <button
                         class="pc-name"
-                        :title="t('game.ui.shell.PartyCard.focus_hint', { player: member.owners.join(', ') })"
-                        @click="focusToken(member.id)"
+                        :title="
+                            t('game.ui.shell.PartyCard.focus_hint', { player: member.owners.join(', ') || member.name })
+                        "
+                        :disabled="!isDm && !member.mine"
+                        @click="focusToken(member)"
                     >
                         <span class="pc-name-text">{{ member.name }}</span>
-                        <span class="pc-owner">{{ member.owners.join(", ") }}</span>
+                        <span class="pc-owner">{{
+                            member.mine ? t("game.ui.shell.PartyCard.you") : member.owners.join(", ")
+                        }}</span>
                     </button>
                     <CharacterStats
-                        v-if="hasService"
+                        v-if="showStats(member)"
                         :key="member.id"
                         :shape="member.id"
                         compact
@@ -238,6 +240,10 @@ button {
     grid-template-columns: 6.5rem 1fr auto;
     align-items: center;
     gap: 8px;
+
+    &.pc-mine .pc-name {
+        box-shadow: inset 2px 0 0 var(--pa-primary);
+    }
 }
 
 .pc-name {
@@ -250,8 +256,12 @@ button {
     background: transparent;
     text-align: left;
 
-    &:hover {
+    &:hover:not(:disabled) {
         background-color: var(--pa-panel-2);
+    }
+
+    &:disabled {
+        cursor: default;
     }
 }
 
