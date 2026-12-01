@@ -3,6 +3,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { floorSystem } from "../../../systems/floors";
 import { gameState } from "../../../systems/game/state";
 import { locationSettingsState } from "../../../systems/settings/location/state";
 import { uiSystem } from "../../../systems/ui";
@@ -18,6 +19,16 @@ const location = computed(() => locationSettingsState.reactive.activeLocation);
 const useGrid = useLocationSettings("useGrid", location);
 const fowOpacity = useLocationSettings("fowOpacity", location);
 const gridColour = useClientSettings("gridColour");
+
+// DM: see everything, or only what the selected tokens can see (when line of sight is on)
+const hasLos = computed(() => locationSettingsState.reactive.fowLos.value);
+const losOn = computed({
+    get: () => !locationSettingsState.reactive.losOverwritten,
+    set(value: boolean) {
+        locationSettingsState.mutableReactive.losOverwritten = !value;
+        floorSystem.invalidateLightAllFloors();
+    },
+});
 
 // Grid opacity is the alpha of your grid colour (a personal setting)
 function parseRgba(colour: string): [number, number, number, number] {
@@ -54,6 +65,10 @@ const fogPercent = computed({
             <span>{{ t("game.ui.shell.sidebar.fog_opacity") }}</span>
             <input v-model.number="fogPercent" type="range" min="0" max="100" step="5" />
             <span class="sb-value">{{ fogPercent }}%</span>
+        </label>
+        <label v-if="isDm && hasLos" class="sb-check" :title="t('game.ui.shell.sidebar.dm_los_hint')">
+            <input v-model="losOn" type="checkbox" />
+            {{ t("game.ui.shell.sidebar.dm_los") }}
         </label>
         <button class="sb-button" @click="uiSystem.showClientSettings(true)">
             <ShellIcon name="settings" :size="15" />

@@ -1,17 +1,14 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { ToolName } from "../../models/tools";
 import { redoOperation, undoOperation } from "../../operations/undo";
-import { accessState } from "../../systems/access/state";
-import { floorSystem } from "../../systems/floors";
 import { gameState } from "../../systems/game/state";
 import { initiativeSystem } from "../../systems/initiative";
 import { initiativeState } from "../../systems/initiative/state";
 import { roomState } from "../../systems/room/state";
-import { locationSettingsState } from "../../systems/settings/location/state";
-import { activeModeTools, activeTool, dmTools, setToolModeForRole, toolGroups, toolMap } from "../../tools/tools";
+import { activeTool, setToolModeForRole, toolMap } from "../../tools/tools";
 import type { IconName } from "../shell/icons";
 import ShellIcon from "../shell/ShellIcon.vue";
 
@@ -20,6 +17,7 @@ import DrawTool from "./DrawTool.vue";
 import LightTool from "./LightTool.vue";
 import MapBuilderTool from "./MapBuilderTool.vue";
 import MapTool from "./MapTool.vue";
+import { railGroups, railMoreTools, railShortcuts } from "./rail";
 import RulerTool from "./RulerTool.vue";
 import SelectTool from "./SelectTool.vue";
 import SpellTool from "./SpellTool.vue";
@@ -49,29 +47,52 @@ const TOOL_ICONS: Record<ToolName, IconName> = {
     [ToolName.Note]: "note",
 };
 
-function isVisible(toolName: ToolName): boolean {
-    if (!activeModeTools.value.some(([name]) => name === toolName)) return false;
-    if (dmTools.includes(toolName) && !gameState.reactive.isDm) return false;
-    if (toolName === ToolName.Vision) return accessState.reactive.ownedTokens.size > 1;
-    if (toolName === ToolName.Dice) return roomState.reactive.enableDice;
-    return true;
+// What each tool is for, shown in its tooltip under the name
+const TOOL_HINTS: Partial<Record<ToolName, string>> = {
+    [ToolName.Select]: "select",
+    [ToolName.Pan]: "pan",
+    [ToolName.MapBuilder]: "map_builder",
+    [ToolName.Draw]: "draw",
+    [ToolName.Ruler]: "ruler",
+    [ToolName.Spell]: "spell",
+    [ToolName.Ping]: "ping",
+    [ToolName.Map]: "map",
+    [ToolName.Light]: "light",
+    [ToolName.Vision]: "vision",
+};
+
+interface RailTool {
+    name: ToolName;
+    translation: string;
+    tooltip: string;
+    alert: boolean;
+    icon: IconName;
 }
 
-const visibleGroups = computed(() =>
-    toolGroups
-        .map((group) =>
-            group.filter(isVisible).map((name) => {
-                const tool = toolMap[name];
-                return { name, translation: tool.toolTranslation, alert: tool.alert.value, icon: TOOL_ICONS[name] };
-            }),
-        )
-        .filter((group) => group.length > 0),
-);
-
-function toggleLoS(): void {
-    locationSettingsState.mutableReactive.losOverwritten = !locationSettingsState.raw.losOverwritten;
-    floorSystem.invalidateLightAllFloors();
+function railTool(name: ToolName): RailTool {
+    const tool = toolMap[name];
+    const key = railShortcuts.value.get(name);
+    const hint = TOOL_HINTS[name];
+    let tooltip = key === undefined ? tool.toolTranslation : `${tool.toolTranslation} (${key})`;
+    if (hint !== undefined) tooltip += `\n${t(`game.ui.tools.rail.${hint}`)}`;
+    return { name, translation: tool.toolTranslation, tooltip, alert: tool.alert.value, icon: TOOL_ICONS[name] };
 }
+
+const visibleGroups = computed(() => railGroups.value.map((group) => group.map(railTool)));
+const more = computed(() => railMoreTools.value.map(railTool));
+
+// "More tools": a small menu beside the rail. Its button shows the chosen tool when one is active.
+const moreOpen = ref(false);
+const activeMore = computed(() => more.value.find((tool) => tool.name === activeTool.value));
+function pickMore(name: ToolName): void {
+    activeTool.value = name;
+    moreOpen.value = false;
+}
+function closeMore(event: MouseEvent): void {
+    if (!(event.target as HTMLElement).closest(".rail-more")) moreOpen.value = false;
+}
+onMounted(() => window.addEventListener("pointerdown", closeMore));
+onUnmounted(() => window.removeEventListener("pointerdown", closeMore));
 </script>
 
 <template>
@@ -84,7 +105,7 @@ function toggleLoS(): void {
                 :key="tool.name"
                 class="rail-button"
                 :class="{ 'rail-selected': activeTool === tool.name, 'rail-alert': tool.alert }"
-                :title="tool.translation"
+                :title="tool.tooltip"
                 :aria-label="tool.translation"
                 :aria-pressed="activeTool === tool.name"
                 @click="activeTool = tool.name"
@@ -92,32 +113,65 @@ function toggleLoS(): void {
                 <ShellIcon :name="tool.icon" />
             </button>
         </template>
+        <div v-if="more.length > 0" class="rail-more">
+            <button
+                class="rail-button"
+                :class="{ 'rail-selected': activeMore !== undefined || moreOpen }"
+                :title="activeMore ? activeMore.tooltip : t('game.ui.tools.rail.more')"
+                :aria-label="t('game.ui.tools.rail.more')"
+                :aria-expanded="moreOpen"
+                @click="moreOpen = !moreOpen"
+            >
+                <ShellIcon :name="activeMore ? activeMore.icon : 'more'" />
+            </button>
+            <div v-if="moreOpen" class="rail-flyout" role="menu">
+                <div class="rail-flyout-title">{{ t("game.ui.tools.rail.more") }}</div>
+                <button
+                    v-for="tool of more"
+                    :id="tool.name + '-selector'"
+                    :key="tool.name"
+                    role="menuitem"
+                    class="rail-flyout-item"
+                    :class="{ 'rail-selected': activeTool === tool.name, 'rail-alert': tool.alert }"
+                    :title="tool.tooltip"
+                    @click="pickMore(tool.name)"
+                >
+                    <ShellIcon :name="tool.icon" :size="16" />
+                    {{ tool.translation }}
+                </button>
+            </div>
+        </div>
         <div class="rail-spacer"></div>
         <button
+            v-if="gameState.reactive.isDm"
             class="rail-button"
             :class="{ 'rail-on': initiativeState.reactive.isActive }"
-            :title="t('game.ui.tools.tools.INI_title')"
+            :title="
+                initiativeState.reactive.isActive
+                    ? t('game.ui.tools.rail.end_combat')
+                    : t('game.ui.tools.rail.start_combat')
+            "
             :aria-pressed="initiativeState.reactive.isActive"
             @click="initiativeSystem.toggleActive()"
         >
             <ShellIcon name="initiative" />
         </button>
-        <button
-            v-if="gameState.reactive.isDm && locationSettingsState.reactive.fowLos.value"
-            class="rail-button"
-            :class="{ 'rail-on': !locationSettingsState.reactive.losOverwritten }"
-            :title="t('game.ui.tools.tools.LOS_title')"
-            :aria-pressed="!locationSettingsState.reactive.losOverwritten"
-            @click="toggleLoS"
-        >
-            <ShellIcon :name="locationSettingsState.reactive.losOverwritten ? 'eyeOff' : 'eye'" />
-        </button>
         <template v-if="gameState.reactive.isDm">
             <div class="rail-divider"></div>
-            <button class="rail-button" :title="t('game.ui.tools.tools.undo')" @click="void undoOperation()">
+            <button
+                class="rail-button"
+                :title="t('game.ui.tools.tools.undo')"
+                :aria-label="t('game.ui.tools.tools.undo')"
+                @click="void undoOperation()"
+            >
                 <ShellIcon name="undo" />
             </button>
-            <button class="rail-button" :title="t('game.ui.tools.tools.redo')" @click="void redoOperation()">
+            <button
+                class="rail-button"
+                :title="t('game.ui.tools.tools.redo')"
+                :aria-label="t('game.ui.tools.tools.redo')"
+                @click="void redoOperation()"
+            >
                 <ShellIcon name="redo" />
             </button>
         </template>
@@ -192,6 +246,60 @@ function toggleLoS(): void {
 
     &.rail-alert {
         box-shadow: inset 0 0 0 2px #ff7052;
+    }
+}
+
+.rail-more {
+    position: relative;
+}
+
+// Fixed so the rail's scrolling doesn't clip it
+.rail-flyout {
+    position: fixed;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 170px;
+    margin: -36px 0 0 46px;
+    padding: 6px;
+    border: solid 1px var(--pa-border);
+    border-radius: 10px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+    background-color: var(--pa-panel);
+}
+
+.rail-flyout-title {
+    padding: 4px 8px 6px;
+    color: var(--pa-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.rail-flyout-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 34px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--pa-text);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--pa-panel-2);
+    }
+
+    &.rail-selected {
+        background-color: var(--pa-selected);
+        color: var(--pa-primary);
     }
 }
 

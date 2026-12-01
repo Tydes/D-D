@@ -8,7 +8,7 @@ import ContextMenu from "../../../core/components/contextMenu/ContextMenu.vue";
 import type { Section } from "../../../core/components/contextMenu/types";
 import type { LocalId } from "../../../core/id";
 import { defined, guard, map } from "../../../core/iter";
-import { InvalidationMode, SyncMode } from "../../../core/models/types";
+import { FULL_SYNC, InvalidationMode, SyncMode } from "../../../core/models/types";
 import { useModal } from "../../../core/plugins/modals/plugin";
 import { activeShapeStore } from "../../../store/activeShape";
 import { locationStore } from "../../../store/location";
@@ -38,6 +38,7 @@ import { markerState } from "../../systems/markers/state";
 import { NoteManagerMode } from "../../systems/notes/types";
 import { openNoteManager } from "../../systems/notes/ui";
 import { playerSystem } from "../../systems/players";
+import { propertiesSystem } from "../../systems/properties";
 import { getProperties } from "../../systems/properties/state";
 import { selectedSystem } from "../../systems/selected";
 import { collapseSelection, expandSelection } from "../../systems/selected/collapse";
@@ -257,6 +258,16 @@ async function setLocation(newLocation: number): Promise<boolean> {
 }
 
 // SELECTION
+
+// Hidden tokens are invisible to players
+const selectionHidden = computed(() =>
+    [...selectedState.reactive.selected].every((id) => getProperties(id)?.isInvisible === true),
+);
+function toggleHidden(): boolean {
+    const hide = !selectionHidden.value;
+    for (const id of selectedState.raw.selected) propertiesSystem.setIsInvisible(id, hide, FULL_SYNC);
+    return true;
+}
 
 const hasSingleSelection = computed(() => selectedState.reactive.selected.size === 1);
 
@@ -666,13 +677,30 @@ const sections = computed(() => {
         ]);
     }
 
+    // Show / hide from players (DM)
+    const visibilityGroup: Section[] = [];
+    if (gameState.reactive.isDm && !selectionIncludesSpawnToken.value) {
+        visibilityGroup.push({
+            title: selectionHidden.value
+                ? t("game.ui.selection.ShapeContext.show_to_players")
+                : t("game.ui.selection.ShapeContext.hide_from_players"),
+            action: toggleHidden,
+        });
+    }
+
+    // Common actions first (mod entries such as the character sheet and stairs come right at the top),
+    // everything else in "More…".
+    const common: Section[] = [...rootGroupB.slice(0, 1), ...visibilityGroup];
+    const details: Section[] = rootGroupD.length > 0 ? (rootGroupD[0] as Section[]) : [];
+    const moreItems = [rootGroupA, rootGroupB.slice(1)].filter((g) => g.length > 0);
+
     return [
-        rootGroupA,
-        rootGroupB,
-        rootGroupC,
-        rootGroupD,
         ...uiState.reactive.shapeContextMenuEntries.map((entry) => unref(entry)(focus)),
-    ] as readonly Section[];
+        common,
+        details,
+        moreItems.length > 0 ? [{ title: t("game.ui.selection.ShapeContext.more"), subitems: moreItems }] : [],
+        rootGroupC,
+    ] as unknown as readonly Section[];
 });
 </script>
 

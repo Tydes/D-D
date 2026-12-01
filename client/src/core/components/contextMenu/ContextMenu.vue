@@ -81,17 +81,21 @@ const visibleSections = computed(() => props.sections.filter((section) => isVisi
         }
 
         ul {
-            border-radius: 5px;
-            background: white;
+            border: solid 1px var(--pa-border);
+            border-radius: 10px;
+            background: var(--pa-panel);
+            color: var(--pa-text);
             list-style: none;
-            padding: 0.5rem 0;
+            padding: 6px;
             margin: 0;
             width: max-content;
+            font-size: 14px;
 
-            box-shadow: 0 0 13px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 
             li {
-                padding: 0.5rem 1.5rem;
+                padding: 7px 14px;
+                border-radius: 6px;
                 cursor: pointer;
 
                 display: grid;
@@ -99,15 +103,17 @@ const visibleSections = computed(() => props.sections.filter((section) => isVisi
                 align-items: center;
 
                 &.selected {
-                    background-color: rgba(0, 0, 0, 0.1);
+                    background-color: var(--pa-selected);
+                    color: var(--pa-primary);
                 }
 
                 &:not(.divider):hover {
-                    background-color: lightblue;
+                    background-color: var(--pa-panel-2);
                 }
 
                 &.divider {
-                    border-bottom: 1px solid rgba(0, 0, 0, 0.3);
+                    border-radius: 0;
+                    border-bottom: 1px solid var(--pa-border);
                     padding-top: 0.25rem;
                     padding-bottom: 0;
                     margin-bottom: 0.25rem;

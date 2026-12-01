@@ -79,9 +79,12 @@ export function getActiveTool(): ITool {
 /** Tool groups for the rail: a divider is drawn between groups. */
 export const toolGroups: ToolName[][] = [
     [ToolName.Select, ToolName.Pan],
-    [ToolName.MapBuilder, ToolName.Draw, ToolName.Map, ToolName.Light, ToolName.Vision],
+    [ToolName.MapBuilder, ToolName.Draw],
     [ToolName.Ruler, ToolName.Spell, ToolName.Ping],
 ];
+
+/** Tools used less often, behind the rail's "More tools" button. */
+export const moreTools: ToolName[] = [ToolName.Light, ToolName.Map, ToolName.Vision];
 
 /**
  * There is no Build/Play switch any more: the DM edits, players play.
