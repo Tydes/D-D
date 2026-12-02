@@ -23,6 +23,7 @@ import { traceOutline } from "./outline";
 import type { EdgeSegment, WallPolyline } from "./outline";
 import { roomViews } from "./rooms";
 import { grids, mapBuilderState, mirrorAxis, selection } from "./state";
+import { drawTerrain } from "./terrain";
 import { WALL_WIDTHS, backgroundPattern, floorPattern, floorStyleOf, wallPattern } from "./textures";
 import { CELL, getDoorStates } from "./walls";
 
@@ -762,6 +763,15 @@ export function drawMapBuilder(ctx: CanvasRenderingContext2D, floorId: FloorId, 
     const hasPreview = gameState.raw.isDm && preview.floor === floor.name;
     let data = grid === undefined ? undefined : isDmEditing || hasPreview ? grid.draft : grid.published;
     if (grid !== undefined && hasPreview) data = getEffectivePreview(grid.draft);
+    // Painted ground comes from the draft or the published map itself (stroke previews don't change it)
+    const ground = grid === undefined ? undefined : isDmEditing || hasPreview ? grid.draft : grid.published;
+    if (pass === "floors" && ground !== undefined && ground.terrain.size > 0) {
+        const { zoom, panX, panY } = positionState.readonly;
+        ctx.save();
+        ctx.transform(zoom, 0, 0, zoom, panX * zoom, panY * zoom);
+        drawTerrain(ctx, ground.terrain, ground.terrainVersion);
+        ctx.restore();
+    }
     if (grid === undefined || data === undefined || (data.cells.size === 0 && data.edges.size === 0 && !hasPreview)) {
         // Nothing painted yet, but the stamp ghost should still follow the cursor
         if (showGhost && pass === "overlay") {

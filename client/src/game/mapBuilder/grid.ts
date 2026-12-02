@@ -37,6 +37,10 @@ export type EdgeChange = [string, EdgeValue | null];
 export class GridLayerData {
     cells = new Map<string, number>();
     edges = new Map<string, EdgeValue>();
+    /** Painted ground (terrain id per square, see terrain.ts): only a look, never walls or blockers */
+    terrain = new Map<string, number>();
+    /** Bumped when the terrain changes (it's drawn from a cache) */
+    terrainVersion = 0;
     /** Bumped on every change; used to cache derived geometry. */
     version = 0;
 
@@ -44,7 +48,9 @@ export class GridLayerData {
         const c = new GridLayerData();
         c.cells = new Map(this.cells);
         c.edges = new Map(this.edges);
+        c.terrain = new Map(this.terrain);
         c.version = this.version + 1;
+        c.terrainVersion = this.terrainVersion + 1;
         return c;
     }
 
@@ -58,6 +64,21 @@ export class GridLayerData {
             else this.cells.set(cellKey(x, y), style);
         }
         if (changes.length > 0) this.version++;
+    }
+
+    getTerrain(x: number, y: number): number {
+        return this.terrain.get(cellKey(x, y)) ?? 0;
+    }
+
+    applyTerrain(changes: readonly CellChange[]): void {
+        for (const [x, y, id] of changes) {
+            if (id === 0) this.terrain.delete(cellKey(x, y));
+            else this.terrain.set(cellKey(x, y), id);
+        }
+        if (changes.length > 0) {
+            this.version++;
+            this.terrainVersion++;
+        }
     }
 
     applyEdges(changes: readonly EdgeChange[]): void {
@@ -87,23 +108,14 @@ export class GridLayerData {
     // ---- server format
 
     loadCells(data: ServerCells | undefined): void {
-        this.cells.clear();
-        if (data === undefined) return;
-        const size = data.chunkSize > 0 ? data.chunkSize : CHUNK_SIZE;
-        for (const [chunkKey, encoded] of Object.entries(data.chunks)) {
-            const [cxs, cys] = chunkKey.split(",");
-            const cx = Number(cxs);
-            const cy = Number(cys);
-            const bytes = decodeBase64(encoded);
-            for (let i = 0; i < bytes.length; i++) {
-                const style = bytes[i]!;
-                if (style === 0) continue;
-                const x = cx * size + (i % size);
-                const y = cy * size + Math.floor(i / size);
-                this.cells.set(cellKey(x, y), style);
-            }
-        }
+        readChunks(this.cells, data);
         this.version++;
+    }
+
+    loadTerrain(data: ServerCells | undefined): void {
+        readChunks(this.terrain, data);
+        this.version++;
+        this.terrainVersion++;
     }
 
     /** Keys of all non-empty cells in server format data (used for explored memory). */
@@ -122,7 +134,7 @@ export class GridLayerData {
     }
 
     /** Diff from this data to `target`, as changes that turn this into target. */
-    diffTo(target: GridLayerData): { cells: CellChange[]; edges: EdgeChange[] } {
+    diffTo(target: GridLayerData): { cells: CellChange[]; edges: EdgeChange[]; terrain: CellChange[] } {
         const cells: CellChange[] = [];
         for (const [key, style] of target.cells) {
             if (this.cells.get(key) !== style) cells.push([...parseCell(key), style]);
@@ -138,12 +150,19 @@ export class GridLayerData {
         for (const key of this.edges.keys()) {
             if (!target.edges.has(key)) edges.push([key, null]);
         }
-        return { cells, edges };
+        const terrain: CellChange[] = [];
+        for (const [key, id] of target.terrain) {
+            if (this.terrain.get(key) !== id) terrain.push([...parseCell(key), id]);
+        }
+        for (const key of this.terrain.keys()) {
+            if (!target.terrain.has(key)) terrain.push([...parseCell(key), 0]);
+        }
+        return { cells, edges, terrain };
     }
 
     equals(other: GridLayerData): boolean {
         const d = this.diffTo(other);
-        return d.cells.length === 0 && d.edges.length === 0;
+        return d.cells.length === 0 && d.edges.length === 0 && d.terrain.length === 0;
     }
 }
 
@@ -241,6 +260,24 @@ export function edgeEquals(a: EdgeValue | undefined | null, b: EdgeValue | undef
     if (a === undefined || a === null) return b === undefined || b === null;
     if (b === undefined || b === null) return false;
     return a.kind === b.kind && (a.locked ?? false) === (b.locked ?? false) && a.dc === b.dc;
+}
+
+/** Read the server's chunked format (one byte per square, 0 = empty) into a map of "x,y" -> value. */
+function readChunks(target: Map<string, number>, data: ServerCells | undefined): void {
+    target.clear();
+    if (data === undefined) return;
+    const size = data.chunkSize > 0 ? data.chunkSize : CHUNK_SIZE;
+    for (const [chunkKey, encoded] of Object.entries(data.chunks)) {
+        const [cxs, cys] = chunkKey.split(",");
+        const cx = Number(cxs);
+        const cy = Number(cys);
+        const bytes = decodeBase64(encoded);
+        for (let i = 0; i < bytes.length; i++) {
+            const value = bytes[i]!;
+            if (value === 0) continue;
+            target.set(cellKey(cx * size + (i % size), cy * size + Math.floor(i / size)), value);
+        }
+    }
 }
 
 function decodeBase64(encoded: string): Uint8Array {

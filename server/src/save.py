@@ -15,7 +15,7 @@ When writing migrations make sure that these things are respected:
 - It's often a good idea to start the server with a clean save and use `.schema <table_name>` in sqlite to get the exact schema output that a clean save creates
 """
 
-SAVE_VERSION = 126
+SAVE_VERSION = 127
 
 import asyncio
 import json
@@ -1006,6 +1006,12 @@ def upgrade(
         with db.atomic():
             db.execute_sql('ALTER TABLE "floor_grid" ADD COLUMN "explored" TEXT NOT NULL DEFAULT \'{}\'')
             db.execute_sql('ALTER TABLE "floor_grid" ADD COLUMN "settings" TEXT NOT NULL DEFAULT \'{}\'')
+    elif version == 126:
+        # Map Builder: painted ground (terrain), draft and published
+        empty = '{"chunkSize":16,"chunks":{}}'
+        with db.atomic():
+            db.execute_sql(f'ALTER TABLE "floor_grid" ADD COLUMN "terrain" TEXT NOT NULL DEFAULT \'{empty}\'')
+            db.execute_sql(f'ALTER TABLE "floor_grid" ADD COLUMN "published_terrain" TEXT NOT NULL DEFAULT \'{empty}\'')
     else:
         raise UnknownVersionException(f"No upgrade code for save format {version} was found.")
     inc_save_version(db)

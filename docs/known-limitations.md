@@ -8,6 +8,7 @@ Things that work differently from what you might expect, or aren't done yet. Las
 - **Hex grids:** the Map Builder only works on square grids.
 - **Stair and ladder links** are stored by floor name. Renaming a floor updates them automatically, but deleting a floor leaves its links pointing at a floor that no longer exists (the badge stays; taking it does nothing).
 - **Templates and My stamps** are saved with the campaign. My stamps point at images in the DM's own asset library, so they only work for that DM account.
+- **Painted ground (terrain)** isn't included when you copy, cut, paste or save a selection as a template, and stamps don't carry any. It's only a look: it never blocks movement or sight.
 - **Explored memory** (what players remember of a map) is only kept for Map Builder squares, not for hand-drawn maps.
 
 ## NPCs

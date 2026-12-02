@@ -377,6 +377,8 @@ async def clone_location(sid: str, raw_data: Any):
                 edges=prev_grid.edges,
                 published_cells=prev_grid.published_cells,
                 published_edges=prev_grid.published_edges,
+                terrain=prev_grid.terrain,
+                published_terrain=prev_grid.published_terrain,
                 editing=prev_grid.editing,
                 settings=prev_grid.settings,
             )

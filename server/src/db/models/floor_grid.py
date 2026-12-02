@@ -55,6 +55,9 @@ class FloorGrid(BaseDbModel):
     edges = cast(str, TextField(default=EMPTY_EDGES))
     published_cells = cast(str, TextField(default=EMPTY_CELLS))
     published_edges = cast(str, TextField(default=EMPTY_EDGES))
+    # Painted ground (terrain id per square, same chunked format as cells): only a look, never blocks anything
+    terrain = cast(str, TextField(default=EMPTY_CELLS))
+    published_terrain = cast(str, TextField(default=EMPTY_CELLS))
     editing = cast(bool, BooleanField(default=False))
     # {"player name": <cells JSON, style 1 = explored>}: squares each player has seen (explored memory)
     explored = cast(str, TextField(default="{}"))
@@ -67,6 +70,7 @@ class FloorGrid(BaseDbModel):
             "cellSize": self.cell_size,
             "publishedCells": json.loads(self.published_cells),
             "publishedEdges": json.loads(self.published_edges) if include_draft else player_edges(self.published_edges),
+            "publishedTerrain": json.loads(self.published_terrain),
             "editing": self.editing,
             "settings": public_settings(json.loads(self.settings or "{}"), dm=include_draft),
         }
@@ -75,4 +79,5 @@ class FloorGrid(BaseDbModel):
         if include_draft:
             data["cells"] = json.loads(self.cells)
             data["edges"] = json.loads(self.edges)
+            data["terrain"] = json.loads(self.terrain)
         return data

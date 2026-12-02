@@ -107,6 +107,7 @@ import {
     faStamp,
     faGripLines,
     faRoute,
+    faSeedling,
     faBorderAll,
     faWindowMaximize,
 } from "@fortawesome/free-solid-svg-icons";
@@ -132,6 +133,7 @@ export function loadFontAwesome(): void {
         faStamp,
         faGripLines,
         faRoute,
+        faSeedling,
         faBorderAll,
         faWindowMaximize,
         faAt,

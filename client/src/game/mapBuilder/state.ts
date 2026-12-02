@@ -18,7 +18,8 @@ export type MapBuilderMode =
     | "rooms"
     | "markers"
     | "select"
-    | "stairs";
+    | "stairs"
+    | "terrain";
 
 export interface StampSelection {
     kind: "room" | "building" | "prop" | "custom" | "clipboard" | "template";
@@ -52,6 +53,9 @@ export const mapBuilderState = reactive({
     markersVersion: 0,
     /** Floor style used by Paint, Rectangle and Corridor */
     floorStyle: "plain" as FloorStyle,
+    /** Terrain mode: the ground being painted (0 = rub out) and the brush width in squares */
+    terrain: 1,
+    terrainBrush: 1 as 1 | 2 | 3 | 5,
     /** Stamp palette */
     stamp: { kind: "room", id: "square-room" } as StampSelection,
     stampRotation: 0,
