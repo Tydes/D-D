@@ -99,7 +99,12 @@ function saveNotes(): void {
     <div class="npc-panel">
         <div class="np-hp">
             <div class="np-hp-head">
-                <span class="sb-heading">{{ t("game.ui.npc.hit_points") }}</span>
+                <span class="sb-heading">
+                    {{ t("game.ui.npc.hit_points") }}
+                    <span class="np-role" :class="`np-role-${data.role ?? 'enemy'}`">
+                        {{ data.role === "friendly" ? t("game.ui.npc.kind_npc") : t("game.ui.npc.kind_enemy") }}
+                    </span>
+                </span>
                 <HealthChip v-if="health" :state="health.state" />
             </div>
             <div class="np-hp-numbers">
@@ -199,6 +204,25 @@ function saveNotes(): void {
     display: flex;
     align-items: center;
     justify-content: space-between;
+}
+
+.np-role {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    text-transform: none;
+}
+
+.np-role-enemy {
+    background-color: rgba(168, 56, 79, 0.22);
+    color: #e48a9c;
+}
+
+.np-role-friendly {
+    background-color: rgba(44, 154, 142, 0.22);
+    color: #7fd6cb;
 }
 
 .np-hp-numbers {

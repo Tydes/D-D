@@ -23,7 +23,7 @@ import { getProperties } from "../systems/properties/state";
 import { locationSettingsState } from "../systems/settings/location/state";
 
 import { healthState, SIZE_CELLS } from "./types";
-import type { NpcData, NpcHealth, StatBlock } from "./types";
+import type { NpcData, NpcHealth, NpcRole, StatBlock } from "./types";
 
 const SOURCE = "npc";
 
@@ -141,7 +141,14 @@ export interface PlaceOptions {
     at: GlobalPoint;
     /** Number the names ("Goblin 1", "Goblin 2") even for a single token */
     number: boolean;
+    /** Friendly NPCs are teal, enemies maroon */
+    role: NpcRole;
 }
+
+const ROLE_COLOURS: Record<NpcRole, { fill: string; stroke: string }> = {
+    enemy: { fill: "#5b2333", stroke: "#e9d8a6" },
+    friendly: { fill: "#1f5c56", stroke: "#d8efe9" },
+};
 
 /** Places NPC tokens on the current floor's token layer, each with its own stat block and hit points. */
 export function placeNpcs(options: PlaceOptions): LocalId[] {
@@ -171,12 +178,12 @@ export function placeNpcs(options: PlaceOptions): LocalId[] {
             numbered ? `${initials(base)}${n - 1}` : initials(base),
             "10px sans-serif",
             undefined,
-            { name, fillColour: "#5b2333", strokeColour: ["#e9d8a6"] },
+            { name, fillColour: ROLE_COLOURS[options.role].fill, strokeColour: [ROLE_COLOURS[options.role].stroke] },
         );
         layer.addShape(token, SyncMode.FULL_SYNC, InvalidationMode.WITH_LIGHT);
 
         const max = Math.max(1, options.hp(i));
-        const data: NpcData = { stats: options.stats, hp: { current: max, max, temp: 0 } };
+        const data: NpcData = { stats: options.stats, role: options.role, hp: { current: max, max, temp: 0 } };
         const r = repr(token.id, "stats");
         if (r !== undefined) {
             createDataBlock<NpcData, NpcData>(r, data, { createOnServer: true, access: { read: "dm", write: "dm" } });

@@ -47,6 +47,7 @@ const sections = computed(() =>
     <div class="stat-block">
         <div class="sb-name">{{ stats.name }}</div>
         <div class="sb-sub">{{ subtitle }}</div>
+        <div v-if="stats.basedOn" class="sb-based">{{ t("game.ui.npc.based_on", { name: stats.basedOn }) }}</div>
         <div class="sb-core">
             <div><span class="sb-k">{{ t("game.ui.npc.ac") }}</span> {{ stats.ac }}</div>
             <div v-if="!hideHp">
@@ -134,6 +135,12 @@ const sections = computed(() =>
     margin-top: -6px;
     color: var(--pa-muted);
     font-style: italic;
+}
+
+.sb-based {
+    margin-top: -4px;
+    color: var(--pa-muted);
+    font-size: 11px;
 }
 
 .sb-core {
