@@ -245,7 +245,7 @@ async function chooseTarget(): Promise<void> {
 
 .selection-box > div:hover,
 .selection-box-active {
-    background-color: #82c8a0;
+    background-color: var(--pa-primary);
     cursor: pointer;
 }
 </style>

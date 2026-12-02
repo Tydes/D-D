@@ -120,7 +120,7 @@ function submitNewEffect(): void {
     align-items: stretch;
     border-bottom-left-radius: 5px;
     border-bottom-right-radius: 5px;
-    border: solid 2px #82c8a0;
+    border: solid 2px var(--pa-primary);
     border-top: none;
     max-height: 3.5em;
     align-self: center;
@@ -157,12 +157,12 @@ function submitNewEffect(): void {
     margin-top: 2px;
     transition: all 0.3s ease;
     border-radius: 5px;
-    border: solid 2px #82c8a0;
+    border: solid 2px var(--pa-primary);
     outline: solid 1px transparent;
     &:focus {
-        border: solid 2px #82c8a0;
-        outline: solid 1px #82c8a0;
-        box-shadow: 0px 0px 5px 1px #82c8a0;
+        border: solid 2px var(--pa-primary);
+        outline: solid 1px var(--pa-primary);
+        box-shadow: 0px 0px 5px 1px var(--pa-primary);
     }
 }
 
@@ -179,7 +179,7 @@ function submitNewEffect(): void {
     display: flex;
     align-items: center;
     justify-content: center;
-    border: solid 2px #82c8a0;
+    border: solid 2px var(--pa-primary);
     border-radius: 5px;
     outline: solid 1px transparent;
     user-select: none;
@@ -194,13 +194,13 @@ function submitNewEffect(): void {
 
     &:focus {
         color: white;
-        background-color: #82c8a0;
+        background-color: var(--pa-primary);
         cursor: pointer;
-        outline: solid 1px #82c8a0;
+        outline: solid 1px var(--pa-primary);
     }
     &:hover:not(.disabled) {
         color: white;
-        background-color: #82c8a0;
+        background-color: var(--pa-primary);
         cursor: pointer;
     }
     &:hover.disabled {

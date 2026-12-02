@@ -181,8 +181,8 @@ function setPatternData(data: string): void {
 
 <style lang="scss" scoped>
 .modal-header {
-    color: white;
-    background-color: #7c253e;
+    color: var(--pa-text);
+    background-color: var(--pa-panel-2);
     padding: 10px;
     font-size: 20px;
     font-weight: bold;
@@ -212,7 +212,7 @@ function setPatternData(data: string): void {
 
 .overwritten,
 .modal-body .row.overwritten * {
-    color: #7c253e;
+    color: var(--pa-accent-text);
     font-weight: bold;
 }
 </style>

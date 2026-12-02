@@ -20,6 +20,7 @@ import { baseAdjust } from "../../../../core/http";
 import { map } from "../../../../core/iter";
 import { equalPoints, rotateAroundPoint, snapToPoint } from "../../../../core/math";
 import { InvalidationMode, SyncMode } from "../../../../core/models/types";
+import { activeThemeId, getTheme } from "../../../../core/theme";
 import { ctrlOrCmdPressed } from "../../../../core/utils";
 import { i18n } from "../../../../i18n";
 import { activeShapeStore } from "../../../../store/activeShape";
@@ -68,6 +69,11 @@ import { activeToolMode, getFeatures } from "../../tools";
 import { RulerFeatures, rulerTool } from "../ruler";
 
 import { selectToolState } from "./state";
+
+// Selection box and rotation handle use the theme's main colour
+function themePrimary(): string {
+    return getTheme(activeThemeId.value).colours.primary;
+}
 
 enum SelectOperations {
     Noop,
@@ -432,7 +438,7 @@ class SelectTool extends Tool implements ISelectTool {
                     {
                         isSnappable: false,
                     },
-                    { fillColour: "rgba(0, 0, 0, 0)", strokeColour: ["#7c253e"] },
+                    { fillColour: "rgba(0, 0, 0, 0)", strokeColour: [themePrimary()] },
                 );
                 this.selectionHelper.strokeWidth = 2;
                 this.selectionHelper.options.UiHelper = true;
@@ -992,7 +998,7 @@ class SelectTool extends Tool implements ISelectTool {
                 lineWidth: l2gz(1.5),
                 isSnappable: false,
             },
-            { strokeColour: ["#7c253e"] },
+            { strokeColour: [themePrimary()] },
         );
         this.rotationBox = new Rect(
             bbox.topLeft,
@@ -1001,7 +1007,7 @@ class SelectTool extends Tool implements ISelectTool {
             {
                 isSnappable: false,
             },
-            { fillColour: "rgba(0,0,0,0)", strokeColour: ["#7c253e"] },
+            { fillColour: "rgba(0,0,0,0)", strokeColour: [themePrimary()] },
         );
         this.rotationBox.strokeWidth = 1.5;
         this.rotationEnd = new Circle(
@@ -1010,7 +1016,7 @@ class SelectTool extends Tool implements ISelectTool {
             {
                 isSnappable: false,
             },
-            { fillColour: "#7c253e", strokeColour: ["rgba(0,0,0,0)"] },
+            { fillColour: themePrimary(), strokeColour: ["rgba(0,0,0,0)"] },
         );
 
         for (const rotationShape of [this.rotationAnchor, this.rotationBox, this.rotationEnd]) {

@@ -76,7 +76,7 @@ watch(
         }
 
         .focus {
-            color: #7c253e;
+            color: var(--pa-accent-text);
             font-weight: bold;
         }
     }

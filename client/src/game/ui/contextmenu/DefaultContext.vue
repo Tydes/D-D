@@ -155,13 +155,13 @@ const sections = computed<Section[]>(() => {
 
 <style scoped lang="scss">
 .ContextMenu ul {
-    border: 1px solid #82c8a0;
+    border: 1px solid var(--pa-primary);
 
     li {
-        border-bottom: 1px solid #82c8a0;
+        border-bottom: 1px solid var(--pa-primary);
 
         &:hover {
-            background-color: #82c8a0;
+            background-color: var(--pa-primary);
         }
     }
 }

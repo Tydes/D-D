@@ -136,8 +136,8 @@ function selectAll(): void {
 
 <style scoped lang="scss">
 .modal-header {
-    background-color: #7c253e;
-    color: white;
+    background-color: var(--pa-panel-2);
+    color: var(--pa-text);
     padding: 10px;
     font-size: 20px;
     font-weight: bold;
@@ -153,7 +153,7 @@ function selectAll(): void {
 
 #error {
     margin: 10px;
-    color: #7c253e;
+    color: var(--pa-accent-text);
 }
 
 #selectionbox {
