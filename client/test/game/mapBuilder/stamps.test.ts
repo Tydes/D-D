@@ -93,7 +93,12 @@ describe("Map Builder stamps", () => {
 
 describe("built-in stamp content", () => {
     it("every prop has its image and a name", async () => {
-        const { existsSync, readFileSync } = await import("node:fs");
+        // Node's file functions (tests run in Node; the app's type settings don't include Node's types)
+        const fsName = "node:fs";
+        const { existsSync, readFileSync } = (await import(/* @vite-ignore */ fsName)) as {
+            existsSync: (path: string) => boolean;
+            readFileSync: (path: string, encoding: string) => string;
+        };
         const { PROPS: props } = await import("../../../src/game/mapBuilder/stamps");
         const en = JSON.parse(readFileSync("src/locales/en.json", "utf8"));
         const names = en.game.ui.tools.MapBuilderTool;

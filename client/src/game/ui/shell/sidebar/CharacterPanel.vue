@@ -13,7 +13,7 @@ import { gameState } from "../../../systems/game/state";
 import { selectedState } from "../../../systems/selected/state";
 import HealthChip from "../../npc/HealthChip.vue";
 import NpcPanel from "../../npc/NpcPanel.vue";
-import { openAddNpc } from "../../npc/state";
+import { openAddToken } from "../../npc/state";
 import SelectionInfo from "../../SelectionInfo.vue";
 import { canOpenCharacterSheet, getCharacterService, openCharacterSheet, tokenName } from "../characterSheet";
 import CharacterStats from "../CharacterStats.vue";
@@ -72,9 +72,9 @@ const isDm = computed(() => gameState.reactive.isDm);
     <div class="character-panel">
         <template v-if="focus === undefined">
             <p class="sb-hint">{{ t("game.ui.shell.sidebar.character_empty") }}</p>
-            <button v-if="isDm" class="sb-button" @click="openAddNpc()">
+            <button v-if="isDm" class="sb-button" @click="openAddToken()">
                 <ShellIcon name="token" :size="15" />
-                {{ t("game.ui.npc.add_button") }}
+                {{ t("game.ui.npc.add_token_button") }}
             </button>
         </template>
         <template v-else>

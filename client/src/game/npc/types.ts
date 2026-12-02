@@ -13,6 +13,8 @@ export interface StatBlock {
     /** The SRD monster this came from (empty for a custom NPC) */
     id?: string;
     name: string;
+    /** For named NPCs built on an SRD block: that block's name ("Commoner"), shown under the name */
+    basedOn?: string;
     size: string;
     type: string;
     alignment?: string;
@@ -40,8 +42,12 @@ export interface StatBlock {
 
 /** Kept with each NPC token; only the DM can read it. */
 // (type aliases, not interfaces: DataBlocks need plain records)
+export type NpcRole = "enemy" | "friendly";
+
 export type NpcData = {
     stats: StatBlock;
+    /** Friendly NPC or enemy (older tokens: enemy) */
+    role?: NpcRole;
     hp: { current: number; max: number; temp: number };
     notes?: string;
 };
