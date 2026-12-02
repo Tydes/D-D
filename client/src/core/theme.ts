@@ -33,6 +33,23 @@ export interface Theme {
 
 export const THEMES: Theme[] = [
     {
+        id: "slate",
+        name: "Slate",
+        description: "Dark slate and navy with soft blue accents (default).",
+        dark: true,
+        colours: {
+            bg: "#0e1420",
+            panel: "#161e2c",
+            primary: "#5b9dff",
+            onPrimary: "#0a1630",
+            accent: "#8cc8ff",
+            accentText: "#8cc8ff",
+            border: "#273246",
+            text: "#e4eaf4",
+            muted: "#8e9bb2",
+        },
+    },
+    {
         id: "classic",
         name: "Classic",
         description: "The original green, on a dark slate.",
@@ -154,7 +171,7 @@ export const THEMES: Theme[] = [
     },
 ];
 
-export const DEFAULT_THEME = "classic";
+export const DEFAULT_THEME = "slate";
 const STORAGE_KEY = "pa-theme";
 
 export const activeThemeId = ref(DEFAULT_THEME);

@@ -98,7 +98,7 @@ label {
 
 .overwritten,
 .restore-panel .row.overwritten * {
-    color: #7c253e;
+    color: var(--pa-accent-text);
     font-weight: bold;
 }
 

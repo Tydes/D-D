@@ -5,6 +5,7 @@ import { g2l, l2g, l2gz } from "../../../core/conversions";
 import { Ray, cloneP, toLP } from "../../../core/geometry";
 import type { LocalId } from "../../../core/id";
 import { InvalidationMode, SyncMode, UI_SYNC } from "../../../core/models/types";
+import { activeThemeId, getTheme } from "../../../core/theme";
 import { callbackProvider } from "../../../core/utils";
 import { debugLayers } from "../../../localStorageHelpers";
 import { activeShapeStore } from "../../../store/activeShape";
@@ -79,7 +80,6 @@ export class Layer implements ILayer {
     points = new Map<string, Set<LocalId>>();
 
     // Extra selection highlighting settings
-    protected selectionColor = "#CC0000";
     protected selectionWidth = 2;
 
     // This is used to handle extra work after the layer has been drawn
@@ -498,12 +498,18 @@ export class Layer implements ILayer {
             }
 
             if (isActiveLayer && selectedSystem.hasSelection) {
-                ctx.fillStyle = this.selectionColor;
-                ctx.strokeStyle = this.selectionColor;
+                // The selection follows the theme's main colour, with a soft glow so it stands out on any map
+                const colour = getTheme(activeThemeId.value).colours.primary;
+                ctx.fillStyle = colour;
+                ctx.strokeStyle = colour;
                 ctx.lineWidth = this.selectionWidth;
+                ctx.shadowColor = colour;
+                ctx.shadowBlur = 8;
                 for (const shape of selectedSystem.get()) {
                     shape.drawSelection(ctx);
                 }
+                ctx.shadowBlur = 0;
+                ctx.shadowColor = "transparent";
             }
 
             // If this is the last layer of the floor below, render some shadow

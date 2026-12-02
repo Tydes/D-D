@@ -245,9 +245,9 @@ const activeLocation = toRef(locationSettingsState.reactive, "activeLocation");
 
 <style scoped lang="scss">
 #location-bar {
-    --primary: #7c253e;
+    --primary: var(--pa-primary);
     --secondary: 156, 69, 94;
-    --primaryBG: #7c253e50;
+    --primaryBG: color-mix(in srgb, var(--pa-primary) 30%, transparent);
     display: flex;
     grid-area: locations;
     border-bottom: solid 1px rgb(var(--secondary));

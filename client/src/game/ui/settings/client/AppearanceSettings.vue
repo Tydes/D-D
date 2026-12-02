@@ -165,7 +165,7 @@ label {
 
 .overwritten,
 .restore-panel .row.overwritten * {
-    color: #7c253e;
+    color: var(--pa-accent-text);
     font-weight: bold;
 }
 
@@ -200,7 +200,7 @@ label {
     }
 
     &.theme-card-active {
-        border-color: var(--pa-primary, #82c8a0);
+        border-color: var(--pa-primary);
     }
 }
 
