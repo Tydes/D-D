@@ -16,6 +16,7 @@ import { locationSettingsState } from "../../systems/settings/location/state";
 import { uiSystem } from "../../systems/ui";
 import { activateTool } from "../../tools/tools";
 
+import PresencePill from "./PresencePill.vue";
 import ShellIcon from "./ShellIcon.vue";
 
 defineProps<{ menuOpen: boolean; locationsOpen: boolean }>();
@@ -81,107 +82,127 @@ function openSettings(): void {
 
 <template>
     <header id="top-bar">
-        <button
-            class="tb-icon"
-            :class="{ 'tb-icon-on': menuOpen }"
-            :title="t('game.ui.shell.TopBar.menu')"
-            :aria-label="t('game.ui.shell.TopBar.menu')"
-            :aria-expanded="menuOpen"
-            @click="emit('toggle-menu')"
-        >
-            <ShellIcon name="menu" />
-        </button>
-        <button
-            v-if="isDm"
-            class="tb-icon"
-            :class="{ 'tb-icon-on': locationsOpen }"
-            :title="t('game.ui.shell.TopBar.locations')"
-            :aria-label="t('game.ui.shell.TopBar.locations')"
-            :aria-expanded="locationsOpen"
-            @click="emit('toggle-locations')"
-        >
-            <ShellIcon name="compass" />
-        </button>
-        <nav class="tb-crumbs" :aria-label="t('game.ui.shell.TopBar.where')">
-            <span class="tb-room">{{ roomName }}</span>
-            <template v-if="locationName">
-                <span class="tb-sep">/</span>
-                <span>{{ locationName }}</span>
-            </template>
-            <template v-if="floorName">
-                <span class="tb-sep">/</span>
-                <span>{{ floorName }}</span>
-            </template>
-        </nav>
-
-        <div class="tb-spacer"></div>
-
-        <template v-if="isFakePlayer">
-            <div class="tb-chip tb-chip-info">
-                <span class="tb-dot"></span>
-                {{ t("game.ui.shell.TopBar.viewing_as_player") }}
-            </div>
-            <button class="tb-primary" @click="backToDm">
-                <ShellIcon name="back" :size="16" />
-                {{ t("game.ui.shell.TopBar.back_to_dm") }}
+        <!-- Left: menu, locations, where you are -->
+        <div class="tb-left">
+            <button
+                class="tb-icon"
+                :class="{ 'tb-icon-on': menuOpen }"
+                :title="t('game.ui.shell.TopBar.menu')"
+                :aria-label="t('game.ui.shell.TopBar.menu')"
+                :aria-expanded="menuOpen"
+                @click="emit('toggle-menu')"
+            >
+                <ShellIcon name="menu" />
             </button>
-        </template>
-        <template v-else-if="isDm">
-            <template v-if="showBuilderStatus">
-                <div class="tb-chip tb-chip-warn" :title="t('game.ui.shell.TopBar.editing_hint')">
+            <button
+                v-if="isDm"
+                class="tb-icon"
+                :class="{ 'tb-icon-on': locationsOpen }"
+                :title="t('game.ui.shell.TopBar.locations')"
+                :aria-label="t('game.ui.shell.TopBar.locations')"
+                :aria-expanded="locationsOpen"
+                @click="emit('toggle-locations')"
+            >
+                <ShellIcon name="compass" />
+            </button>
+            <nav class="tb-crumbs" :aria-label="t('game.ui.shell.TopBar.where')">
+                <span class="tb-room">{{ roomName }}</span>
+                <template v-if="locationName">
+                    <span class="tb-sep">/</span>
+                    <span>{{ locationName }}</span>
+                </template>
+                <template v-if="floorName">
+                    <span class="tb-sep">/</span>
+                    <span>{{ floorName }}</span>
+                </template>
+            </nav>
+        </div>
+
+        <!-- Centre: how players see this location (DM), or the "viewing as player" notice -->
+        <div class="tb-centre">
+            <template v-if="isFakePlayer">
+                <div class="tb-chip tb-chip-info">
                     <span class="tb-dot"></span>
-                    {{
-                        mapBuilderState.hasUnpublishedChanges
-                            ? t("game.ui.shell.TopBar.editing_unpublished")
-                            : t("game.ui.shell.TopBar.editing")
-                    }}
+                    {{ t("game.ui.shell.TopBar.viewing_as_player") }}
                 </div>
-                <button class="tb-primary" :disabled="!canBake" @click="bake">
-                    <ShellIcon name="check" :size="16" />
-                    {{ mapBuilderState.baking ? t("game.ui.shell.TopBar.baking") : t("game.ui.shell.TopBar.bake") }}
+                <button class="tb-primary" @click="backToDm">
+                    <ShellIcon name="back" :size="16" />
+                    {{ t("game.ui.shell.TopBar.back_to_dm") }}
                 </button>
-                <div class="tb-divider"></div>
             </template>
-            <div class="tb-segmented" role="radiogroup" :aria-label="t('game.ui.shell.TopBar.vision_mode')">
-                <button
-                    role="radio"
-                    :aria-checked="!isTown"
-                    :class="{ 'tb-seg-on': !isTown }"
-                    :title="t('game.ui.shell.TopBar.dungeon_hint')"
-                    @click="setTownMode(false)"
-                >
-                    <ShellIcon name="fog" :size="15" />
-                    {{ t("game.ui.shell.TopBar.dungeon") }}
-                </button>
-                <button
-                    role="radio"
-                    :aria-checked="isTown"
-                    :class="{ 'tb-seg-on': isTown }"
-                    :title="t('game.ui.shell.TopBar.town_hint')"
-                    @click="setTownMode(true)"
-                >
-                    <ShellIcon name="town" :size="15" />
-                    {{ t("game.ui.shell.TopBar.town") }}
-                </button>
-            </div>
-            <button class="tb-button" :title="t('game.ui.shell.TopBar.view_as_player_hint')" @click="viewAsPlayer">
-                <ShellIcon name="eye" :size="16" />
-                {{ t("game.ui.shell.TopBar.view_as_player") }}
-            </button>
-            <button class="tb-button" :title="t('game.ui.shell.TopBar.invite_hint')" @click="copyInvite">
-                <ShellIcon name="invite" :size="16" />
-                {{ t("game.ui.shell.TopBar.invite") }}
-            </button>
-        </template>
+            <template v-else-if="isDm">
+                <div class="tb-segmented" role="radiogroup" :aria-label="t('game.ui.shell.TopBar.vision_mode')">
+                    <button
+                        role="radio"
+                        :aria-checked="!isTown"
+                        :class="{ 'tb-seg-on': !isTown }"
+                        :title="t('game.ui.shell.TopBar.dungeon_hint')"
+                        @click="setTownMode(false)"
+                    >
+                        <ShellIcon name="fog" :size="15" />
+                        <span class="tb-label">{{ t("game.ui.shell.TopBar.dungeon") }}</span>
+                    </button>
+                    <button
+                        role="radio"
+                        :aria-checked="isTown"
+                        :class="{ 'tb-seg-on': isTown }"
+                        :title="t('game.ui.shell.TopBar.town_hint')"
+                        @click="setTownMode(true)"
+                    >
+                        <ShellIcon name="town" :size="15" />
+                        <span class="tb-label">{{ t("game.ui.shell.TopBar.town") }}</span>
+                    </button>
+                </div>
+            </template>
+        </div>
 
-        <button
-            class="tb-icon"
-            :title="t('game.ui.shell.TopBar.settings')"
-            :aria-label="t('game.ui.shell.TopBar.settings')"
-            @click="openSettings"
-        >
-            <ShellIcon name="settings" />
-        </button>
+        <!-- Right: who's online, publishing, player view, invite, settings -->
+        <div class="tb-right">
+            <PresencePill />
+            <template v-if="isDm && !isFakePlayer">
+                <template v-if="showBuilderStatus">
+                    <div
+                        class="tb-chip tb-chip-warn"
+                        :title="
+                            (mapBuilderState.hasUnpublishedChanges
+                                ? t('game.ui.shell.TopBar.editing_unpublished')
+                                : t('game.ui.shell.TopBar.editing')) +
+                            ' — ' +
+                            t('game.ui.shell.TopBar.editing_hint')
+                        "
+                    >
+                        <span class="tb-dot"></span>
+                        <span class="tb-label-wide">{{
+                            mapBuilderState.hasUnpublishedChanges
+                                ? t("game.ui.shell.TopBar.editing_unpublished")
+                                : t("game.ui.shell.TopBar.editing")
+                        }}</span>
+                    </div>
+                    <button class="tb-primary" :disabled="!canBake" @click="bake">
+                        <ShellIcon name="check" :size="16" />
+                        {{ mapBuilderState.baking ? t("game.ui.shell.TopBar.baking") : t("game.ui.shell.TopBar.bake") }}
+                    </button>
+                    <div class="tb-divider"></div>
+                </template>
+                <button class="tb-button" :title="t('game.ui.shell.TopBar.view_as_player_hint')" @click="viewAsPlayer">
+                    <ShellIcon name="eye" :size="16" />
+                    <span class="tb-label">{{ t("game.ui.shell.TopBar.view_as_player") }}</span>
+                </button>
+                <button class="tb-button" :title="t('game.ui.shell.TopBar.invite_hint')" @click="copyInvite">
+                    <ShellIcon name="invite" :size="16" />
+                    <span class="tb-label">{{ t("game.ui.shell.TopBar.invite") }}</span>
+                </button>
+            </template>
+
+            <button
+                class="tb-icon"
+                :title="t('game.ui.shell.TopBar.settings')"
+                :aria-label="t('game.ui.shell.TopBar.settings')"
+                @click="openSettings"
+            >
+                <ShellIcon name="settings" />
+            </button>
+        </div>
     </header>
 </template>
 
@@ -189,9 +210,10 @@ function openSettings(): void {
 #top-bar {
     grid-area: topbar;
     pointer-events: auto;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    gap: 8px;
+    gap: 12px;
     height: 48px;
     padding: 0 10px;
     box-sizing: border-box;
@@ -269,8 +291,35 @@ button {
     }
 }
 
-.tb-spacer {
-    flex: 1;
+.tb-left,
+.tb-centre,
+.tb-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.tb-right {
+    justify-content: flex-end;
+}
+
+// The editing notice is the longest text: it goes first (its dot stays, with the full text as a tooltip)
+@media (max-width: 1700px) {
+    .tb-label-wide {
+        display: none;
+    }
+}
+
+.tb-right > * {
+    flex: none;
+}
+
+// Narrow windows: buttons keep their icons, labels go (the tooltips still say what they are)
+@media (max-width: 1250px) {
+    .tb-label {
+        display: none;
+    }
 }
 
 .tb-chip {

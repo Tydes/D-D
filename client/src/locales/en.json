@@ -1101,6 +1101,18 @@
                     "remove_marker": "Remove marker",
                     "dm_los": "Line of sight (just you)",
                     "dm_los_hint": "On: you see only what the selected tokens can see. Off: you see the whole map."
+                },
+                "presence": {
+                    "connected": "Connected",
+                    "reconnecting": "Reconnecting…",
+                    "only_you": "Only you online",
+                    "online": "{n} online",
+                    "you": "You",
+                    "dm": "DM",
+                    "player": "Player",
+                    "jump": "Go to view",
+                    "jump_hint": "Move your view to where {name} is looking",
+                    "nobody": "Nobody else is here yet. Use Invite to send the link."
                 }
             },
             "ui": {
