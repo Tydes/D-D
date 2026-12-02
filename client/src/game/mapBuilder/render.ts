@@ -470,10 +470,18 @@ function drawFloorExtras(ctx: CanvasRenderingContext2D, floorName: string): void
         const cx = (x + 0.5) * CELL;
         const cy = (y + 0.5) * CELL;
         const r = CELL * 0.36;
+        // A dark disc with a light ring and a soft shadow, so it reads on light and dark floors alike
+        ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+        ctx.shadowBlur = CELL * 0.12;
         ctx.fillStyle = LINK_BADGE;
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.shadowColor = "transparent";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.lineWidth = CELL * 0.035;
+        ctx.stroke();
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = CELL * 0.07;
         ctx.lineCap = "round";

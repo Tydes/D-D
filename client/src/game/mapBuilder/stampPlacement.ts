@@ -14,10 +14,15 @@ import { toGP } from "../../core/geometry";
 import { baseAdjust } from "../../core/http";
 import { FULL_SYNC, InvalidationMode, SyncMode } from "../../core/models/types";
 import { socket } from "../api/socket";
+import { createDataBlock, getOrLoadDataBlock } from "../dataBlock";
+import type { DataBlock } from "../dataBlock/db";
+import type { DbRepr } from "../dataBlock/models";
 import { LayerName } from "../models/floor";
+import { asOneUndoStep } from "../operations/undo";
 import { Asset } from "../shapes/variants/asset";
 import { floorSystem } from "../systems/floors";
 import { floorState } from "../systems/floors/state";
+import { gameState } from "../systems/game/state";
 import { propertiesSystem } from "../systems/properties";
 
 import type { CellChange, EdgeChange } from "./grid";
@@ -53,46 +58,61 @@ export function builtInPropSrc(id: string): string {
     return baseAdjust(`/static/img/stamps/${id}.png`);
 }
 
-// ---------------------------------------------------------------- user stamps (remembered on this computer)
+// ---------------------------------------------------------------- My stamps and templates (kept with the campaign)
+//
+// Saved on the server with the campaign (a DM-only room DataBlock), so they're there on any computer.
+// Older versions kept them in the browser: the first time a campaign has none, those are copied in.
 
 const CUSTOM_KEY = "mapBuilder.customStamps";
 const TEMPLATES_KEY = "mapBuilder.templates";
 
-/** Saved building/map templates (remembered in this browser, like My stamps). */
-export function loadTemplates(): Prefab[] {
+export type MapBuilderLibrary = { templates: Prefab[]; stamps: CustomStamp[] };
+const LIBRARY: DbRepr = { source: "mapBuilder", name: "library", category: "room" };
+
+function readBrowserList<T>(key: string): T[] {
     try {
-        const raw = localStorage.getItem(TEMPLATES_KEY);
+        const raw = localStorage.getItem(key);
         const parsed: unknown = raw === null ? [] : JSON.parse(raw);
-        return Array.isArray(parsed) ? (parsed as Prefab[]) : [];
+        return Array.isArray(parsed) ? (parsed as T[]) : [];
     } catch {
         return [];
+    }
+}
+
+let library: DataBlock<MapBuilderLibrary, MapBuilderLibrary> | undefined;
+
+/** My stamps and templates for this campaign. */
+export async function loadLibrary(): Promise<MapBuilderLibrary> {
+    if (!gameState.raw.isDm) return { templates: [], stamps: [] };
+    library ??= await getOrLoadDataBlock<MapBuilderLibrary, MapBuilderLibrary>(LIBRARY);
+    if (library !== undefined) return library.data;
+    // Nothing saved with this campaign yet: bring over what this browser had
+    const fromBrowser = {
+        templates: readBrowserList<Prefab>(TEMPLATES_KEY),
+        stamps: readBrowserList<CustomStamp>(CUSTOM_KEY),
+    };
+    if (fromBrowser.templates.length > 0 || fromBrowser.stamps.length > 0) saveLibrary(fromBrowser);
+    return fromBrowser;
+}
+
+function saveLibrary(value: MapBuilderLibrary): void {
+    if (library === undefined) {
+        library = createDataBlock<MapBuilderLibrary, MapBuilderLibrary>(LIBRARY, value, {
+            createOnServer: true,
+            access: { read: "dm", write: "dm" },
+        });
+    } else {
+        library.updateData(value);
+        library.sync();
     }
 }
 
 export function saveTemplates(templates: Prefab[]): void {
-    try {
-        localStorage.setItem(TEMPLATES_KEY, JSON.stringify(templates));
-    } catch {
-        // storage unavailable or full
-    }
-}
-
-export function loadCustomStamps(): CustomStamp[] {
-    try {
-        const raw = localStorage.getItem(CUSTOM_KEY);
-        const parsed: unknown = raw === null ? [] : JSON.parse(raw);
-        return Array.isArray(parsed) ? (parsed as CustomStamp[]) : [];
-    } catch {
-        return [];
-    }
+    saveLibrary({ templates, stamps: library?.data.stamps ?? [] });
 }
 
 export function saveCustomStamps(stamps: CustomStamp[]): void {
-    try {
-        localStorage.setItem(CUSTOM_KEY, JSON.stringify(stamps));
-    } catch {
-        // storage unavailable
-    }
+    saveLibrary({ templates: library?.data.templates ?? [], stamps });
 }
 
 // ---------------------------------------------------------------- what the current selection would place
@@ -249,6 +269,11 @@ export async function placeProp(
 
 /** Place the selected stamp centred on a cell. */
 export async function placeStamp(selection: StampSelection, rotation: number, cx: number, cy: number): Promise<void> {
+    // The squares, walls and every piece of furniture undo together
+    await asOneUndoStep(() => placeStampNow(selection, rotation, cx, cy));
+}
+
+async function placeStampNow(selection: StampSelection, rotation: number, cx: number, cy: number): Promise<void> {
     const floorName = floorState.currentFloor.value?.name;
     if (floorName === undefined) return;
     const plan = planStamp(selection, rotation, cx, cy);

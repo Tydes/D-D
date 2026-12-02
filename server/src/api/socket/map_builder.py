@@ -798,3 +798,36 @@ async def ensure_stamps(sid: str, raw_data: Any = None):
                 logger.exception(f"Could not create thumbnails for stamp {name}")
         result[name] = {"assetId": asset.id, "fileHash": file_hash}
     return result
+
+
+async def relink_renamed_floor(pr: PlayerRoom, old_name: str, new_name: str) -> None:
+    """Stairs and ladders point at floors by name: after a rename, point them at the new name (and tell everyone)."""
+    if old_name == new_name:
+        return
+    changed: list[tuple[Floor, dict[str, Any]]] = []
+    with db.atomic():
+        for floor in Floor.select().where(Floor.location == pr.active_location):
+            grid = FloorGrid.get_or_none(FloorGrid.floor == floor)
+            if grid is None:
+                continue
+            settings = json.loads(grid.settings or "{}")
+            links = settings.get("links")
+            if not isinstance(links, list) or not any(
+                isinstance(link, dict) and link.get("to") == old_name for link in links
+            ):
+                continue
+            settings["links"] = [
+                {**link, "to": new_name} if isinstance(link, dict) and link.get("to") == old_name else link
+                for link in links
+            ]
+            grid.settings = json.dumps(settings, separators=(",", ":"))
+            grid.save()
+            changed.append((floor, settings))
+    for floor, settings in changed:
+        public = public_settings(settings, dm=False)
+        for psid, tpr in game_state.get_t(active_location=pr.active_location):
+            await _send_game(
+                "MapBuilder.Settings.Set",
+                {"floor": floor.name, "settings": settings if tpr.role == Role.DM else public},
+                room=psid,
+            )

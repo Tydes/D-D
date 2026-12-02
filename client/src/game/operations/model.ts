@@ -5,6 +5,7 @@ import type { CompactForm } from "../shapes/transformations";
 
 export type Operation =
     | FloorMoveOperation
+    | GroupOperation
     | LayerMoveOperation
     | MapBuilderOperation
     | MovementOperation
@@ -12,6 +13,12 @@ export type Operation =
     | RotationOperation
     | ShapeAddOperation
     | ShapeRemoveOperation;
+
+/** Several changes that undo/redo as one step (e.g. a stamp: its squares plus each piece of furniture). */
+export interface GroupOperation {
+    type: "group";
+    operations: Operation[];
+}
 
 // MOVEMENT
 export interface ShapeMovementOperation {
