@@ -1049,7 +1049,9 @@
                     "preset_roof": "Roof"
                 },
                 "dock": {
-                    "roll_dice": "Roll dice"
+                    "roll_dice": "Roll dice",
+                    "turn_order": "Turn order",
+                    "turn_order_hint": "The full turn order list (initiative values, effects)"
                 },
                 "CharacterCard": {
                     "title": "Your character",

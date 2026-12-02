@@ -7,7 +7,9 @@ import { activeShapeStore } from "../../store/activeShape";
 import { coreStore } from "../../store/core";
 import { ToolName } from "../models/tools";
 import { gameState } from "../systems/game/state";
+import { initiativeState } from "../systems/initiative/state";
 import { closeInitiativeDialog } from "../systems/initiative/ui";
+import { openInitiativeDialog } from "../systems/initiative/ui";
 import { positionSystem } from "../systems/position";
 import { positionState } from "../systems/position/state";
 import { roomState } from "../systems/room/state";
@@ -168,6 +170,16 @@ function toggleMenu(): void {
                     >
                         <ShellIcon name="dice" :size="16" />
                         {{ t("game.ui.shell.dock.roll_dice") }}
+                    </button>
+                    <!-- During combat: the full turn order list (the turn bar at the top shows whose turn it is) -->
+                    <button
+                        v-if="initiativeState.reactive.isActive"
+                        class="dock-button"
+                        :title="t('game.ui.shell.dock.turn_order_hint')"
+                        @click="openInitiativeDialog(true)"
+                    >
+                        <ShellIcon name="initiative" :size="16" />
+                        {{ t("game.ui.shell.dock.turn_order") }}
                     </button>
                 </div>
             </div>
