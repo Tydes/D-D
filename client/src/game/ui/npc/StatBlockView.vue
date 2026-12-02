@@ -3,10 +3,12 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { withBonus } from "../../npc/combat";
 import { abilityMod, ABILITY_KEYS, signed } from "../../npc/types";
 import type { StatBlock, StatEntry } from "../../npc/types";
 
-const props = defineProps<{ stats: StatBlock; hideHp?: boolean }>();
+// With `roll`, abilities and attacks become buttons that roll (ability check, to hit, damage)
+const props = defineProps<{ stats: StatBlock; hideHp?: boolean; roll?: (expression: string, label: string) => void }>();
 const { t } = useI18n();
 
 const subtitle = computed(
@@ -58,11 +60,27 @@ const sections = computed(() =>
             </div>
         </div>
         <div class="sb-abilities">
-            <div v-for="(score, i) of stats.abilities" :key="i" class="sb-ability">
+            <component
+                :is="roll ? 'button' : 'div'"
+                v-for="(score, i) of stats.abilities"
+                :key="i"
+                class="sb-ability"
+                :title="
+                    roll
+                        ? t('game.ui.npc.roll_check', { ability: t(`game.ui.npc.ability_${ABILITY_KEYS[i]}`) })
+                        : undefined
+                "
+                @click="
+                    roll?.(
+                        withBonus(abilityMod(score)),
+                        `${stats.name}: ${t(`game.ui.npc.ability_${ABILITY_KEYS[i]}`)} ${t('game.ui.npc.check')}`,
+                    )
+                "
+            >
                 <span class="sb-k">{{ t(`game.ui.npc.ability_${ABILITY_KEYS[i]}`) }}</span>
                 <span class="sb-score">{{ score }}</span>
                 <span class="sb-muted">{{ signed(abilityMod(score)) }}</span>
-            </div>
+            </component>
         </div>
         <div v-for="line of lines" :key="line.label" class="sb-line">
             <span class="sb-k">{{ line.label }}</span> {{ line.value }}
@@ -71,6 +89,26 @@ const sections = computed(() =>
             <div class="sb-section-title">{{ section.title }}</div>
             <p v-for="entry of section.entries" :key="entry.name" class="sb-entry">
                 <span class="sb-entry-name">{{ entry.name }}.</span>
+                <template v-if="roll && (entry.hit !== undefined || entry.dmg)">
+                    <button
+                        v-if="entry.hit !== undefined"
+                        class="sb-roll"
+                        :title="t('game.ui.npc.roll_hit')"
+                        @click="roll(withBonus(entry.hit), `${stats.name}: ${entry.name} ${t('game.ui.npc.to_hit')}`)"
+                    >
+                        🎲 {{ signed(entry.hit) }}
+                    </button>
+                    <button
+                        v-if="entry.dmg"
+                        class="sb-roll sb-roll-dmg"
+                        :title="t('game.ui.npc.roll_damage')"
+                        @click="
+                            roll(entry.dmg.join('+'), `${stats.name}: ${entry.name} ${t('game.ui.npc.damage_roll')}`)
+                        "
+                    >
+                        🎲 {{ entry.dmg.join(" + ") }}
+                    </button>
+                </template>
                 {{ entry.desc }}
             </p>
         </section>
@@ -125,6 +163,9 @@ const sections = computed(() =>
 }
 
 .sb-ability {
+    border: solid 1px transparent;
+    color: var(--pa-text);
+    font: inherit;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -136,6 +177,47 @@ const sections = computed(() =>
     .sb-k {
         font-size: 10px;
         letter-spacing: 0.05em;
+    }
+}
+
+button.sb-ability {
+    cursor: pointer;
+
+    &:hover {
+        border-color: var(--pa-primary);
+    }
+}
+
+.sb-roll {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin: 0 3px 0 2px;
+    padding: 0 7px;
+    border: solid 1px var(--pa-primary);
+    border-radius: 999px;
+    background-color: var(--pa-selected);
+    color: var(--pa-primary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    vertical-align: 1px;
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--pa-primary);
+        color: var(--pa-on-primary);
+    }
+}
+
+.sb-roll-dmg {
+    border-color: #c0605d;
+    background-color: rgba(192, 96, 93, 0.15);
+    color: #e08a87;
+
+    &:hover {
+        background-color: #c0605d;
+        color: #fff;
     }
 }
 

@@ -5,10 +5,13 @@ import { useI18n } from "vue-i18n";
 
 import type { LocalId } from "../../../core/id";
 import type { DataBlock } from "../../dataBlock/db";
-import { npcHealth, saveHp, saveNpc, setHealthShown } from "../../npc/store";
-import type { NpcData } from "../../npc/types";
+import { diceEnabled, initiativeBonus, npcRollSettings, rollFor, rollInitiative } from "../../npc/combat";
+import { npcHealth, saveHp, saveNpc, saveToLibrary, setHealthShown } from "../../npc/store";
+import { signed } from "../../npc/types";
+import type { NpcData, StatBlock } from "../../npc/types";
 
 import HealthChip from "./HealthChip.vue";
+import StatBlockEditor from "./StatBlockEditor.vue";
 import StatBlockView from "./StatBlockView.vue";
 
 const props = defineProps<{ shape: LocalId; block: DataBlock<NpcData, NpcData> }>();
@@ -51,6 +54,34 @@ const showToPlayers = computed({
     get: () => health.value?.show ?? true,
     set: (value: boolean) => void setHealthShown(props.shape, value),
 });
+
+// Rolls go through the app's dice roller; without dice enabled for the room the buttons are hidden
+const canRoll = computed(() => diceEnabled());
+function roll(expression: string, label: string): void {
+    void rollFor(expression, label, props.shape);
+}
+
+const lastInitiative = ref<number | undefined>();
+function doInitiative(): void {
+    lastInitiative.value = rollInitiative(props.shape, data.value.stats);
+}
+
+const editing = ref(false);
+function saveEdit(stats: StatBlock): void {
+    // A changed HP in the editor becomes this token's new maximum
+    const old = data.value.hp;
+    const next =
+        stats.hp === data.value.stats.hp ? old : { ...old, max: stats.hp, current: Math.min(old.current, stats.hp) };
+    saveNpc(props.shape, props.block, { ...data.value, stats, hp: next });
+    editing.value = false;
+}
+
+const saved = ref(false);
+async function saveToMine(): Promise<void> {
+    await saveToLibrary(data.value.stats);
+    saved.value = true;
+    window.setTimeout(() => (saved.value = false), 2000);
+}
 
 // Notes are saved when you leave the box
 const notes = ref(data.value.notes ?? "");
@@ -119,7 +150,27 @@ function saveNotes(): void {
                 {{ t("game.ui.npc.show_health") }}
             </label>
         </div>
-        <StatBlockView :stats="data.stats" hide-hp />
+        <div class="np-actions">
+            <button class="sb-button" :title="t('game.ui.npc.initiative_hint')" @click="doInitiative">
+                🎲 {{ t("game.ui.npc.roll_initiative") }} ({{ signed(initiativeBonus(data.stats)) }})
+                <span v-if="lastInitiative !== undefined" class="np-result">{{ lastInitiative }}</span>
+            </button>
+            <button class="sb-button" @click="editing = !editing">
+                {{ editing ? t("game.ui.npc.stop_editing") : t("game.ui.npc.edit") }}
+            </button>
+            <button class="sb-button" :title="t('game.ui.npc.save_mine_hint')" @click="saveToMine">
+                {{ saved ? t("game.ui.npc.saved_mine") : t("game.ui.npc.save_mine") }}
+            </button>
+        </div>
+        <label v-if="canRoll" class="np-share">
+            {{ t("game.ui.npc.rolls_seen_by") }}
+            <select v-model="npcRollSettings.share">
+                <option value="none">{{ t("game.ui.npc.rolls_me") }}</option>
+                <option value="all">{{ t("game.ui.npc.rolls_all") }}</option>
+            </select>
+        </label>
+        <StatBlockEditor v-if="editing" :stats="data.stats" @save="saveEdit" @cancel="editing = false" />
+        <StatBlockView v-else :stats="data.stats" hide-hp :roll="canRoll ? roll : undefined" />
         <label class="np-notes">
             <span class="sb-heading">{{ t("game.ui.npc.notes") }}</span>
             <textarea v-model="notes" rows="3" :placeholder="t('game.ui.npc.notes_hint')" @blur="saveNotes"></textarea>
@@ -262,6 +313,42 @@ function saveNotes(): void {
 
 .np-heal {
     background-color: #3f8f5c;
+}
+
+.np-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+
+    > :first-child {
+        grid-column: 1 / -1;
+    }
+}
+
+.np-result {
+    margin-left: 4px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background-color: var(--pa-primary);
+    color: var(--pa-on-primary);
+}
+
+.np-share {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--pa-muted);
+    font-size: 12px;
+
+    select {
+        padding: 3px 6px;
+        border: solid 1px var(--pa-border);
+        border-radius: 6px;
+        background-color: var(--pa-panel-2);
+        color: var(--pa-text);
+        font: inherit;
+    }
 }
 
 .np-notes {

@@ -40,3 +40,22 @@ describe("ability helpers", () => {
         expect(signed(-1)).toBe("-1");
     });
 });
+
+describe("stat block text", () => {
+    it("reads attack numbers from the description", async () => {
+        const { parseAttack, textToEntries, entriesToText } = await import("../../../src/game/npc/entries");
+        expect(
+            parseAttack("Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Slashing damage, plus 2 (1d4)."),
+        ).toEqual({
+            hit: 4,
+            dmg: ["1d6+2", "1d4"],
+        });
+        const entries = textToEntries(
+            "Club. Melee Attack Roll: +3. Hit: 4 (1d4 + 2).\n\nKeen Smell. Advantage on smell checks.",
+        );
+        expect(entries).toHaveLength(2);
+        expect(entries[0]).toMatchObject({ name: "Club", hit: 3, dmg: ["1d4+2"] });
+        expect(entries[1]).toMatchObject({ name: "Keen Smell", desc: "Advantage on smell checks." });
+        expect(textToEntries(entriesToText(entries))).toEqual(entries);
+    });
+});

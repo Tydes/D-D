@@ -186,3 +186,39 @@ export function placeNpcs(options: PlaceOptions): LocalId[] {
     }
     return ids;
 }
+
+// My NPCs: stat blocks the DM saved to reuse, kept with the campaign (room), DM-only.
+
+export type NpcLibrary = { npcs: StatBlock[] };
+const LIBRARY: DbRepr = { source: SOURCE, name: "library", category: "room" };
+
+export async function loadLibrary(): Promise<DataBlock<NpcLibrary, NpcLibrary> | undefined> {
+    if (!gameState.raw.isDm) return undefined;
+    return await getOrLoadDataBlock<NpcLibrary, NpcLibrary>(LIBRARY);
+}
+
+/** Saves a stat block to My NPCs (replacing one with the same name). */
+export async function saveToLibrary(stats: StatBlock): Promise<void> {
+    const block = await loadLibrary();
+    const entry: StatBlock = { ...stats, id: undefined };
+    if (block === undefined) {
+        createDataBlock<NpcLibrary, NpcLibrary>(
+            LIBRARY,
+            { npcs: [entry] },
+            { createOnServer: true, access: { read: "dm", write: "dm" } },
+        );
+        return;
+    }
+    const npcs = block.data.npcs.filter((n) => n.name !== stats.name);
+    npcs.push(entry);
+    npcs.sort((a, b) => a.name.localeCompare(b.name));
+    block.updateData({ npcs });
+    block.sync();
+}
+
+export async function removeFromLibrary(name: string): Promise<void> {
+    const block = await loadLibrary();
+    if (block === undefined) return;
+    block.updateData({ npcs: block.data.npcs.filter((n) => n.name !== name) });
+    block.sync();
+}

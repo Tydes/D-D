@@ -4,10 +4,12 @@ import { computed, nextTick, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import Modal from "../../../core/components/modals/Modal.vue";
+import { rollInitiative } from "../../npc/combat";
 import { rollFormula } from "../../npc/dice";
-import { placeNpcs } from "../../npc/store";
+import { loadLibrary, placeNpcs, removeFromLibrary } from "../../npc/store";
 import { blankStatBlock, SIZE_CELLS } from "../../npc/types";
 import type { StatBlock } from "../../npc/types";
+import { initiativeState } from "../../systems/initiative/state";
 import { positionSystem } from "../../systems/position";
 import { selectedSystem } from "../../systems/selected";
 
@@ -29,12 +31,26 @@ async function loadMonsters(): Promise<void> {
     }
 }
 
+// My NPCs (saved by the DM from an NPC's panel)
+const mine = shallowRef<StatBlock[]>([]);
+async function loadMine(): Promise<void> {
+    const block = await loadLibrary();
+    mine.value = block?.data.npcs ?? [];
+}
+async function forget(name: string): Promise<void> {
+    await removeFromLibrary(name);
+    await loadMine();
+    if (chosenId.value === `mine:${name}`) chosenId.value = undefined;
+}
+
 const search = ref<HTMLInputElement | null>(null);
 watch(
     () => addNpcState.open,
     async (open) => {
         if (!open) return;
-        await loadMonsters();
+        // Roll initiative straight away when a fight is already on
+        addToInitiative.value = initiativeState.raw.isActive;
+        await Promise.all([loadMonsters(), loadMine()]);
         await nextTick();
         search.value?.focus();
     },
@@ -53,6 +69,11 @@ function crValue(cr: string | undefined): number {
 const query = ref("");
 const maxCr = ref<number | "any">("any");
 const CR_OPTIONS = [0.25, 1, 2, 5, 10, 20, 30];
+
+const filteredMine = computed(() => {
+    const q = query.value.trim().toLowerCase();
+    return mine.value.filter((m) => q === "" || m.name.toLowerCase().includes(q) || m.type.toLowerCase().includes(q));
+});
 
 const filtered = computed(() => {
     const q = query.value.trim().toLowerCase();
@@ -75,11 +96,15 @@ const chosen = computed<StatBlock | undefined>(() => {
             hp: custom.value.hp,
         };
     }
+    if (chosenId.value?.startsWith("mine:") === true) {
+        return mine.value.find((m) => `mine:${m.name}` === chosenId.value);
+    }
     return monsters.value.find((m) => m.id === chosenId.value);
 });
 
 const count = ref(1);
 const hpMode = ref<"average" | "roll">("average");
+const addToInitiative = ref(false);
 
 function close(): void {
     addNpcState.open = false;
@@ -96,6 +121,7 @@ function place(): void {
         at: addNpcState.at ?? positionSystem.screenCenter,
         number: false,
     });
+    if (addToInitiative.value) for (const id of ids) rollInitiative(id, stats);
     if (ids.length > 0) selectedSystem.set(ids[0]!);
     close();
 }
@@ -140,6 +166,26 @@ function crLabel(value: number): string {
                     >
                         <span class="an-item-name">+ {{ t("game.ui.npc.custom") }}</span>
                     </li>
+                    <template v-if="filteredMine.length > 0">
+                        <li class="an-group">{{ t("game.ui.npc.my_npcs") }}</li>
+                        <li
+                            v-for="m of filteredMine"
+                            :key="`mine:${m.name}`"
+                            class="an-item an-mine"
+                            role="option"
+                            :aria-selected="chosenId === `mine:${m.name}`"
+                            :class="{ selected: chosenId === `mine:${m.name}` }"
+                            @click="chosenId = `mine:${m.name}`"
+                            @dblclick="place"
+                        >
+                            <span class="an-item-name">{{ m.name }}</span>
+                            <span class="an-item-meta">{{ m.type }} · CR {{ m.cr ?? "–" }}</span>
+                            <button class="an-forget" :title="t('game.ui.npc.forget')" @click.stop="forget(m.name)">
+                                ×
+                            </button>
+                        </li>
+                        <li class="an-group">{{ t("game.ui.npc.srd_monsters") }}</li>
+                    </template>
                     <li v-if="loading" class="an-empty">{{ t("game.ui.npc.loading") }}</li>
                     <li
                         v-for="m of filtered"
@@ -204,6 +250,10 @@ function crLabel(value: number): string {
                     <option value="average">{{ t("game.ui.npc.hp_average") }}</option>
                     <option value="roll">{{ t("game.ui.npc.hp_roll") }}</option>
                 </select>
+            </label>
+            <label class="an-init" :title="t('game.ui.npc.initiative_hint')">
+                <input v-model="addToInitiative" type="checkbox" />
+                {{ t("game.ui.npc.roll_initiative") }}
             </label>
             <button class="an-place" :disabled="chosen === undefined" @click="place">
                 {{ count > 1 ? t("game.ui.npc.place_n", { n: count }) : t("game.ui.npc.place") }}
@@ -298,6 +348,39 @@ function crLabel(value: number): string {
             color: var(--pa-primary);
         }
     }
+}
+
+.an-group {
+    padding: 8px 10px 2px;
+    color: var(--pa-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.an-mine {
+    position: relative;
+}
+
+.an-forget {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    border: none;
+    background: none;
+    color: var(--pa-muted);
+    font-size: 16px;
+    cursor: pointer;
+
+    &:hover {
+        color: #e07070;
+    }
+}
+
+.an-init input {
+    width: auto !important;
+    accent-color: var(--pa-primary);
 }
 
 .an-custom .an-item-name {
