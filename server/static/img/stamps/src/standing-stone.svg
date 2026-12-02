@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Map Builder stamp: original art for this project (scripts/make_stamps.py) -->
+<ellipse cx="68.0" cy="70.0" rx="34" ry="26" fill="#000" opacity="0.25"/>
+<path d="M38.0,44.0 L82.0,34.0 L94.0,74.0 L68.0,94.0 L34.0,80.0 Z" fill="#7d7a73" stroke="#2b2015" stroke-width="5" stroke-linejoin="round"/>
+<path d="M38.0,44.0 L82.0,34.0 L66.0,62.0 Z" fill="#ffffff" opacity="0.18"/>
+<path d="M56.0,58.0 q8,6 4,16 M72.0,50.0 q-4,10 6,16" stroke="#4f5a3a" stroke-width="3" fill="none"/>
+</svg>

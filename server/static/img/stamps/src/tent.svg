@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<!-- Map Builder stamp: original art for this project (scripts/make_stamps.py) -->
+<path d="M128.0,16 L240,226 L16,226 Z" fill="#c7b089" stroke="#2b2015" stroke-width="5" stroke-linejoin="round"/>
+<path d="M128.0,16 L240,226 L128.0,226 Z" fill="#a8916a"/>
+<path d="M128.0,16 L128.0,226" stroke="#2b2015" stroke-width="3"/>
+<path d="M102.0,226 L128.0,166 L154.0,226 Z" fill="#3a2e22" stroke="#2b2015" stroke-width="3"/>
+<circle cx="128.0" cy="16" r="7" fill="#6b4a2a" stroke="#2b2015" stroke-width="3"/>
+</svg>
