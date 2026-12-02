@@ -47,6 +47,7 @@ import { floorState } from "../../systems/floors/state";
 import { locationSettingsSystem } from "../../systems/settings/location";
 import { locationSettingsState } from "../../systems/settings/location/state";
 import { mapBuilderTool } from "../../tools/variants/mapBuilder";
+import { helpState } from "../help/state";
 
 const { t } = useI18n();
 
@@ -462,11 +463,15 @@ function fillTest(): void {
             <div class="mb-hint">{{ t("game.ui.tools.MapBuilderTool.hex_disabled") }}</div>
         </template>
         <template v-else>
+            <button class="mb-tour-link" @click="helpState.tour = true">
+                {{ t("game.ui.help.tour_start") }}
+            </button>
             <div class="mb-modes">
                 <button
                     v-for="mode of modes"
                     :key="mode.value"
                     class="mb-mode"
+                    :data-mode="mode.value"
                     :class="{ 'mb-mode-active': state.mode === mode.value }"
                     :title="`${t(`game.ui.tools.MapBuilderTool.${mode.value}`)} (${mode.key})`"
                     @click="mapBuilderTool.setMode(mode.value)"
@@ -1276,5 +1281,22 @@ button {
 .mb-timings {
     width: 100%;
     font-family: monospace;
+}
+
+.mb-tour-link {
+    align-self: flex-start;
+    margin-bottom: 4px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--pa-primary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
 }
 </style>
