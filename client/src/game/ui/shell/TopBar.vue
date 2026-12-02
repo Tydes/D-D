@@ -15,6 +15,7 @@ import { gameState } from "../../systems/game/state";
 import { locationSettingsState } from "../../systems/settings/location/state";
 import { uiSystem } from "../../systems/ui";
 import { activateTool } from "../../tools/tools";
+import { helpState, toggleShortcuts } from "../help/state";
 
 import PresencePill from "./PresencePill.vue";
 import ShellIcon from "./ShellIcon.vue";
@@ -196,6 +197,15 @@ function openSettings(): void {
 
             <button
                 class="tb-icon"
+                :class="{ 'tb-icon-on': helpState.shortcuts }"
+                :title="t('game.ui.help.shortcuts_button')"
+                :aria-label="t('game.ui.help.shortcuts_button')"
+                @click="toggleShortcuts"
+            >
+                <span class="tb-help">?</span>
+            </button>
+            <button
+                class="tb-icon"
                 :title="t('game.ui.shell.TopBar.settings')"
                 :aria-label="t('game.ui.shell.TopBar.settings')"
                 @click="openSettings"
@@ -289,6 +299,11 @@ button {
         flex: none;
         opacity: 0.6;
     }
+}
+
+.tb-help {
+    font-size: 16px;
+    font-weight: 700;
 }
 
 .tb-left,

@@ -22,6 +22,9 @@ import RulePopover from "./compendium/RulePopover.vue";
 import DefaultContext from "./contextmenu/DefaultContext.vue";
 import ShapeContext from "./contextmenu/ShapeContext.vue";
 import { showDefaultContextMenu, showShapeContextMenu } from "./contextmenu/state";
+import MapBuilderTour from "./help/MapBuilderTour.vue";
+import Minimap from "./help/Minimap.vue";
+import ShortcutsCard from "./help/ShortcutsCard.vue";
 import LocationBar from "./menu/LocationBar.vue";
 import MenuBar from "./menu/MenuBar.vue";
 import ModalStack from "./ModalStack.vue";
@@ -149,6 +152,8 @@ function toggleMenu(): void {
         <LocationBar v-if="gameState.reactive.isDm" :active="visible.locations" :menu-active="visible.settings" />
         <div id="main-area">
             <Annotation />
+            <Minimap />
+            <MapBuilderTour />
             <div v-if="positionState.reactive.outOfBounds" id="oob" @click="positionSystem.returnToBounds">
                 {{ t("game.ui.ui.return_to_content") }}
             </div>
@@ -193,6 +198,7 @@ function toggleMenu(): void {
         <!-- Modals that require immediate attention -->
         <CreateTokenDialog />
         <AddNpcDialog />
+        <ShortcutsCard />
         <div id="teleport-modals"></div>
         <!-- end of main modals -->
     </div>

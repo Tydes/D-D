@@ -26,6 +26,7 @@ import { playerSettingsState } from "../../systems/settings/players/state";
 import { uiSystem } from "../../systems/ui";
 import { moveFloor } from "../../temp";
 import { activeTool, toolMap } from "../../tools/tools";
+import { toggleShortcuts } from "../../ui/help/state";
 import { toolForDigit } from "../../ui/tools/rail";
 
 export async function onKeyDown(event: KeyboardEvent): Promise<void> {
@@ -201,6 +202,8 @@ export async function onKeyDown(event: KeyboardEvent): Promise<void> {
             const tool = toolForDigit(Number(event.code.slice(5)));
             if (tool === undefined) eventConsumed = false;
             else activeTool.value = tool;
+        } else if (event.key === "?") {
+            toggleShortcuts();
         } else if (event.key === "n") {
             toggleNoteManager();
         } else if (event.key === "c") {
