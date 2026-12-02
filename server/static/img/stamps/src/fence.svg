@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Map Builder stamp: original art for this project (scripts/make_stamps.py) -->
+<rect x="0" y="54" width="128" height="9" fill="#8a6239" stroke="#2b2015" stroke-width="3"/>
+<rect x="0" y="68" width="128" height="9" fill="#8a6239" stroke="#2b2015" stroke-width="3"/>
+<rect x="6" y="46" width="16" height="38" rx="3" fill="#6b4a2a" stroke="#2b2015" stroke-width="3.5"/>
+<rect x="56" y="46" width="16" height="38" rx="3" fill="#6b4a2a" stroke="#2b2015" stroke-width="3.5"/>
+<rect x="106" y="46" width="16" height="38" rx="3" fill="#6b4a2a" stroke="#2b2015" stroke-width="3.5"/>
+</svg>

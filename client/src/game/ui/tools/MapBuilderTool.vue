@@ -33,7 +33,7 @@ import {
     saveCustomStamps,
     saveTemplates,
 } from "../../mapBuilder/stampPlacement";
-import { PREFABS, PROPS } from "../../mapBuilder/stamps";
+import { PREFABS, PROP_GROUPS, PROPS } from "../../mapBuilder/stamps";
 import type { CustomStamp } from "../../mapBuilder/stamps";
 import { selection as selectedSquares } from "../../mapBuilder/state";
 import type { LightPreset, MapBuilderMode } from "../../mapBuilder/state";
@@ -579,16 +579,21 @@ function fillTest(): void {
                         </button>
                     </template>
                     <template v-else-if="stampTab === 'prop'">
-                        <button
-                            v-for="prop of PROPS"
-                            :key="prop.id"
-                            class="mb-swatch"
-                            :class="{ 'mb-swatch-active': state.stamp.kind === 'prop' && state.stamp.id === prop.id }"
-                            @click="selectStamp({ kind: 'prop', id: prop.id })"
-                        >
-                            <img :src="builtInPropSrc(prop.id)" alt="" class="mb-prop-img" />
-                            <span>{{ t(`game.ui.tools.MapBuilderTool.prop_${prop.id}`) }}</span>
-                        </button>
+                        <template v-for="group of PROP_GROUPS" :key="group">
+                            <div class="mb-prop-group">{{ t(`game.ui.tools.MapBuilderTool.props_${group}`) }}</div>
+                            <button
+                                v-for="prop of PROPS.filter((p) => p.group === group)"
+                                :key="prop.id"
+                                class="mb-swatch"
+                                :class="{
+                                    'mb-swatch-active': state.stamp.kind === 'prop' && state.stamp.id === prop.id,
+                                }"
+                                @click="selectStamp({ kind: 'prop', id: prop.id })"
+                            >
+                                <img :src="builtInPropSrc(prop.id)" alt="" class="mb-prop-img" />
+                                <span>{{ t(`game.ui.tools.MapBuilderTool.prop_${prop.id}`) }}</span>
+                            </button>
+                        </template>
                     </template>
                     <template v-else-if="stampTab === 'template'">
                         <div v-if="state.templates.length === 0" class="mb-hint">
@@ -1354,5 +1359,15 @@ button {
     border-radius: 6px;
     color: var(--pa-muted);
     font-size: 20px;
+}
+
+.mb-prop-group {
+    flex-basis: 100%;
+    margin: 6px 0 0;
+    color: var(--pa-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
 }
 </style>

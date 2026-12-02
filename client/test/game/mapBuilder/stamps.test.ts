@@ -90,3 +90,48 @@ describe("Map Builder stamps", () => {
         expect(propOrigin(5, 5, 1, 1)).toEqual([5, 5]);
     });
 });
+
+describe("built-in stamp content", () => {
+    it("every prop has its image and a name", async () => {
+        const { existsSync, readFileSync } = await import("node:fs");
+        const { PROPS: props } = await import("../../../src/game/mapBuilder/stamps");
+        const en = JSON.parse(readFileSync("src/locales/en.json", "utf8"));
+        const names = en.game.ui.tools.MapBuilderTool;
+        for (const prop of props) {
+            expect(existsSync(`../server/static/img/stamps/${prop.id}.png`), prop.id).toBe(true);
+            expect(names[`prop_${prop.id}`], prop.id).toBeTypeOf("string");
+        }
+    });
+
+    it("every building's furniture is a known prop and sits on its floor", async () => {
+        const { PREFABS: prefabs, getProp: prop } = await import("../../../src/game/mapBuilder/stamps");
+        for (const prefab of prefabs) {
+            const floor = new Set(prefab.cells.map(([x, y]) => `${x},${y}`));
+            for (const p of prefab.props) {
+                const def = prop(p.prop);
+                expect(def, `${prefab.id}: ${p.prop}`).toBeDefined();
+                const [w, h] = p.rot % 2 === 0 ? [def!.w, def!.h] : [def!.h, def!.w];
+                for (let dy = 0; dy < h; dy++) {
+                    for (let dx = 0; dx < w; dx++) {
+                        expect(floor.has(`${p.x + dx},${p.y + dy}`), `${prefab.id}: ${p.prop} at ${p.x},${p.y}`).toBe(
+                            true,
+                        );
+                    }
+                }
+            }
+        }
+    });
+
+    it("every building's doors and windows are on its outline or inside", async () => {
+        const { PREFABS: prefabs } = await import("../../../src/game/mapBuilder/stamps");
+        for (const prefab of prefabs) {
+            const floor = new Set(prefab.cells.map(([x, y]) => `${x},${y}`));
+            for (const [key] of prefab.edges) {
+                const [x, y, o] = key.split(",");
+                const a = `${x},${y}`;
+                const b = o === "h" ? `${x},${Number(y) - 1}` : `${Number(x) - 1},${y}`;
+                expect(floor.has(a) || floor.has(b), `${prefab.id}: ${key}`).toBe(true);
+            }
+        }
+    });
+});

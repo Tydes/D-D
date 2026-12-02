@@ -8,6 +8,8 @@
 
 import type { FloorStyle } from "./textures";
 
+export type PropGroup = "furniture" | "nature" | "stone" | "village";
+
 export interface PropDef {
     id: string;
     /** Footprint in cells, before rotation */
@@ -15,21 +17,54 @@ export interface PropDef {
     h: number;
     /** Blocks movement by default (trees, rocks, barrels...) */
     blocks: boolean;
+    /** Heading it's listed under in the palette */
+    group: PropGroup;
 }
 
+export const PROP_GROUPS: PropGroup[] = ["furniture", "nature", "stone", "village"];
+
 export const PROPS: PropDef[] = [
-    { id: "table", w: 2, h: 1, blocks: false },
-    { id: "round-table", w: 2, h: 2, blocks: false },
-    { id: "chair", w: 1, h: 1, blocks: false },
-    { id: "bed", w: 1, h: 2, blocks: false },
-    { id: "bookshelf", w: 2, h: 1, blocks: true },
-    { id: "chest", w: 1, h: 1, blocks: false },
-    { id: "barrel", w: 1, h: 1, blocks: true },
-    { id: "crate", w: 1, h: 1, blocks: true },
-    { id: "stairs", w: 1, h: 2, blocks: false },
-    { id: "campfire", w: 1, h: 1, blocks: false },
-    { id: "tree", w: 2, h: 2, blocks: true },
-    { id: "rock", w: 1, h: 1, blocks: true },
+    // furniture
+    { id: "table", w: 2, h: 1, blocks: false, group: "furniture" },
+    { id: "round-table", w: 2, h: 2, blocks: false, group: "furniture" },
+    { id: "chair", w: 1, h: 1, blocks: false, group: "furniture" },
+    { id: "bed", w: 1, h: 2, blocks: false, group: "furniture" },
+    { id: "bookshelf", w: 2, h: 1, blocks: true, group: "furniture" },
+    { id: "chest", w: 1, h: 1, blocks: false, group: "furniture" },
+    { id: "barrel", w: 1, h: 1, blocks: true, group: "furniture" },
+    { id: "crate", w: 1, h: 1, blocks: true, group: "furniture" },
+    { id: "sacks", w: 1, h: 1, blocks: false, group: "furniture" },
+    { id: "stairs", w: 1, h: 2, blocks: false, group: "furniture" },
+    { id: "anvil", w: 1, h: 1, blocks: true, group: "furniture" },
+    // nature
+    { id: "tree", w: 2, h: 2, blocks: true, group: "nature" },
+    { id: "tree-pine", w: 2, h: 2, blocks: true, group: "nature" },
+    { id: "tree-autumn", w: 2, h: 2, blocks: true, group: "nature" },
+    { id: "tree-dead", w: 2, h: 2, blocks: true, group: "nature" },
+    { id: "tree-small", w: 1, h: 1, blocks: true, group: "nature" },
+    { id: "bush", w: 1, h: 1, blocks: false, group: "nature" },
+    { id: "stump", w: 1, h: 1, blocks: false, group: "nature" },
+    { id: "flowers", w: 1, h: 1, blocks: false, group: "nature" },
+    { id: "log-pile", w: 2, h: 1, blocks: true, group: "nature" },
+    // stone
+    { id: "rock", w: 1, h: 1, blocks: true, group: "stone" },
+    { id: "boulder", w: 2, h: 2, blocks: true, group: "stone" },
+    { id: "rocks-small", w: 1, h: 1, blocks: false, group: "stone" },
+    { id: "rubble", w: 1, h: 1, blocks: false, group: "stone" },
+    { id: "standing-stone", w: 1, h: 1, blocks: true, group: "stone" },
+    { id: "statue", w: 1, h: 1, blocks: true, group: "stone" },
+    // village and outdoors
+    { id: "campfire", w: 1, h: 1, blocks: false, group: "village" },
+    { id: "well", w: 1, h: 1, blocks: true, group: "village" },
+    { id: "fountain", w: 2, h: 2, blocks: true, group: "village" },
+    { id: "fence", w: 1, h: 1, blocks: true, group: "village" },
+    { id: "cart", w: 2, h: 1, blocks: true, group: "village" },
+    { id: "market-stall", w: 2, h: 2, blocks: true, group: "village" },
+    { id: "haystack", w: 1, h: 1, blocks: true, group: "village" },
+    { id: "tent", w: 2, h: 2, blocks: true, group: "village" },
+    { id: "signpost", w: 1, h: 1, blocks: false, group: "village" },
+    { id: "lamp-post", w: 1, h: 1, blocks: false, group: "village" },
+    { id: "rowboat", w: 2, h: 1, blocks: false, group: "village" },
 ];
 
 export function getProp(id: string): PropDef | undefined {
@@ -193,6 +228,205 @@ export const PREFABS: Prefab[] = [
             { prop: "barrel", x: 5, y: 1, rot: 0 },
             { prop: "chest", x: 0, y: 5, rot: 0 },
             { prop: "barrel", x: 5, y: 5, rot: 0 },
+        ],
+    },
+    {
+        id: "cottage",
+        kind: "building",
+        w: 5,
+        h: 4,
+        cells: rect(0, 0, 5, 4, "wood"),
+        edges: [
+            ["2,4,h", { kind: "door" }],
+            ["0,1,v", { kind: "window" }],
+            ["5,1,v", { kind: "window" }],
+        ],
+        props: [
+            { prop: "bed", x: 0, y: 0, rot: 0 },
+            { prop: "chest", x: 1, y: 0, rot: 0 },
+            { prop: "table", x: 3, y: 1, rot: 1 },
+            { prop: "chair", x: 2, y: 1, rot: 1 },
+            { prop: "campfire", x: 4, y: 3, rot: 0 },
+        ],
+    },
+    {
+        id: "farmhouse",
+        kind: "building",
+        w: 8,
+        h: 6,
+        cells: rect(0, 0, 8, 6, "wood"),
+        edges: [
+            ["3,6,h", { kind: "door" }],
+            ["0,2,v", { kind: "window" }],
+            ["8,2,v", { kind: "window" }],
+            ["1,0,h", { kind: "window" }],
+            ...vWall(5, 0, 6, [4]), // bedroom
+            ...hWall(3, 0, 5, [2]), // kitchen at the back
+        ],
+        props: [
+            { prop: "table", x: 1, y: 4, rot: 0 },
+            { prop: "chair", x: 1, y: 5, rot: 2 },
+            { prop: "chair", x: 2, y: 5, rot: 2 },
+            { prop: "campfire", x: 0, y: 0, rot: 0 },
+            { prop: "barrel", x: 4, y: 0, rot: 0 },
+            { prop: "sacks", x: 3, y: 0, rot: 0 },
+            { prop: "crate", x: 4, y: 1, rot: 0 },
+            { prop: "bed", x: 7, y: 0, rot: 0 },
+            { prop: "bed", x: 6, y: 0, rot: 0 },
+            { prop: "chest", x: 7, y: 5, rot: 0 },
+        ],
+    },
+    {
+        id: "blacksmith",
+        kind: "building",
+        w: 7,
+        h: 5,
+        cells: [...rect(0, 0, 4, 5, "stone"), ...rect(4, 0, 3, 5, "brick")],
+        edges: [
+            ["1,5,h", { kind: "door" }],
+            ["5,5,h", { kind: "door" }],
+            ["6,5,h", { kind: "door" }], // wide doors to the forge
+            ...vWall(4, 0, 5, [2]),
+        ],
+        props: [
+            { prop: "campfire", x: 5, y: 1, rot: 0 }, // the forge
+            { prop: "anvil", x: 5, y: 3, rot: 0 },
+            { prop: "barrel", x: 6, y: 0, rot: 0 },
+            { prop: "crate", x: 4, y: 0, rot: 0 },
+            { prop: "table", x: 0, y: 0, rot: 0 }, // counter
+            { prop: "bookshelf", x: 2, y: 0, rot: 0 },
+            { prop: "chest", x: 0, y: 4, rot: 0 },
+            { prop: "sacks", x: 3, y: 4, rot: 0 },
+        ],
+    },
+    {
+        id: "chapel",
+        kind: "building",
+        w: 6,
+        h: 9,
+        cells: rect(0, 0, 6, 9, "stone"),
+        edges: [
+            ["2,9,h", { kind: "door" }],
+            ["3,9,h", { kind: "door" }],
+            ["0,2,v", { kind: "window" }],
+            ["0,5,v", { kind: "window" }],
+            ["6,2,v", { kind: "window" }],
+            ["6,5,v", { kind: "window" }],
+        ],
+        props: [
+            { prop: "statue", x: 2, y: 0, rot: 0 },
+            { prop: "statue", x: 3, y: 0, rot: 0 },
+            { prop: "table", x: 2, y: 1, rot: 0 }, // altar
+            { prop: "table", x: 0, y: 3, rot: 0 }, // pews
+            { prop: "table", x: 4, y: 3, rot: 0 },
+            { prop: "table", x: 0, y: 5, rot: 0 },
+            { prop: "table", x: 4, y: 5, rot: 0 },
+            { prop: "table", x: 0, y: 7, rot: 0 },
+            { prop: "table", x: 4, y: 7, rot: 0 },
+        ],
+    },
+    {
+        id: "watchtower",
+        kind: "building",
+        w: 5,
+        h: 5,
+        cells: circle(5, "stone"),
+        edges: [["2,5,h", { kind: "door" }]],
+        props: [
+            { prop: "stairs", x: 3, y: 1, rot: 0 },
+            { prop: "barrel", x: 1, y: 1, rot: 0 },
+            { prop: "crate", x: 1, y: 3, rot: 0 },
+        ],
+    },
+    {
+        id: "barn",
+        kind: "building",
+        w: 8,
+        h: 6,
+        cells: rect(0, 0, 8, 6, "wood"),
+        edges: [["3,6,h", { kind: "door" }], ["4,6,h", { kind: "door" }], ...vWall(2, 0, 4), ...vWall(6, 0, 4)],
+        props: [
+            { prop: "haystack", x: 0, y: 0, rot: 0 },
+            { prop: "haystack", x: 1, y: 0, rot: 0 },
+            { prop: "haystack", x: 0, y: 1, rot: 0 },
+            { prop: "haystack", x: 7, y: 0, rot: 0 },
+            { prop: "haystack", x: 6, y: 1, rot: 0 },
+            { prop: "cart", x: 3, y: 1, rot: 0 },
+            { prop: "sacks", x: 0, y: 5, rot: 0 },
+            { prop: "barrel", x: 7, y: 5, rot: 0 },
+        ],
+    },
+    {
+        id: "inn",
+        kind: "building",
+        w: 10,
+        h: 8,
+        cells: [...rect(0, 0, 10, 5, "wood"), ...rect(0, 5, 10, 3, "stone")],
+        edges: [
+            ["4,8,h", { kind: "door" }],
+            ["5,8,h", { kind: "door" }],
+            ["0,6,v", { kind: "window" }],
+            ["10,6,v", { kind: "window" }],
+            ...hWall(5, 0, 10, [2, 7]), // bar room in front, rooms behind
+            ...vWall(3, 0, 5),
+            ...vWall(7, 0, 5),
+            ...hWall(2, 3, 7, [5]),
+        ],
+        props: [
+            { prop: "bed", x: 0, y: 0, rot: 0 },
+            { prop: "chest", x: 2, y: 0, rot: 0 },
+            { prop: "bed", x: 9, y: 0, rot: 0 },
+            { prop: "chest", x: 7, y: 0, rot: 0 },
+            { prop: "stairs", x: 4, y: 0, rot: 0 },
+            { prop: "round-table", x: 1, y: 6, rot: 0 },
+            { prop: "round-table", x: 7, y: 6, rot: 0 },
+            { prop: "table", x: 4, y: 5, rot: 0 }, // the bar
+            { prop: "barrel", x: 6, y: 5, rot: 0 },
+            { prop: "barrel", x: 3, y: 5, rot: 0 },
+        ],
+    },
+    {
+        id: "ruined-house",
+        kind: "building",
+        w: 6,
+        h: 5,
+        // Missing squares leave gaps in the walls, like a collapsed corner
+        cells: rect(0, 0, 6, 5, "stone").filter(([x, y]) => !(x >= 4 && y <= 1) && !(x === 0 && y === 4)),
+        edges: [["2,5,h", { kind: "door" }]],
+        props: [
+            { prop: "rubble", x: 3, y: 0, rot: 0 },
+            { prop: "rubble", x: 4, y: 2, rot: 1 },
+            { prop: "rubble", x: 1, y: 3, rot: 2 },
+            { prop: "rocks-small", x: 5, y: 3, rot: 0 },
+            { prop: "chest", x: 0, y: 0, rot: 0 },
+        ],
+    },
+    {
+        id: "market",
+        kind: "building",
+        w: 8,
+        h: 6,
+        // An open market square: cobbled ground with stalls (walls are added round the square; open them with
+        // the Wall tool, or use the stalls as props on terrain)
+        cells: rect(0, 0, 8, 6, "stone"),
+        edges: [
+            ["0,2,v", { kind: "door" }],
+            ["0,3,v", { kind: "door" }],
+            ["8,2,v", { kind: "door" }],
+            ["8,3,v", { kind: "door" }],
+            ["3,0,h", { kind: "door" }],
+            ["4,0,h", { kind: "door" }],
+            ["3,6,h", { kind: "door" }],
+            ["4,6,h", { kind: "door" }],
+        ],
+        props: [
+            { prop: "market-stall", x: 0, y: 0, rot: 0 },
+            { prop: "market-stall", x: 5, y: 0, rot: 0 },
+            { prop: "market-stall", x: 0, y: 4, rot: 2 },
+            { prop: "market-stall", x: 5, y: 4, rot: 2 },
+            { prop: "well", x: 3, y: 2, rot: 0 },
+            { prop: "cart", x: 4, y: 3, rot: 0 },
+            { prop: "sacks", x: 2, y: 2, rot: 0 },
         ],
     },
 ];

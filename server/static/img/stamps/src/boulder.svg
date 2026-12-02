@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<!-- Map Builder stamp: original art for this project (scripts/make_stamps.py) -->
+<path d="M214.1,128.0 L203.2,188.5 L143.2,228.7 L76.7,210.3 L38.9,158.1 L50.9,96.7 L79.5,55.5 L145.8,41.5 L195.3,74.6 Z" fill="#8c8a84" stroke="#2b2015" stroke-width="5" stroke-linejoin="round"/>
+<path d="M112.6,107.5 L214.1,128.0 L203.2,188.5 Z" fill="#000000" opacity="0.09" stroke="#5f5d58" stroke-width="1.5"/>
+<path d="M112.6,107.5 L203.2,188.5 L143.2,228.7 Z" fill="#ffffff" opacity="0.06" stroke="#5f5d58" stroke-width="1.5"/>
+<path d="M112.6,107.5 L143.2,228.7 L76.7,210.3 Z" fill="#ffffff" opacity="0.18" stroke="#5f5d58" stroke-width="1.5"/>
+<path d="M112.6,107.5 L76.7,210.3 L38.9,158.1 Z" fill="#ffffff" opacity="0.22" stroke="#5f5d58" stroke-width="1.5"/>
+<path d="M112.6,107.5 L38.9,158.1 L50.9,96.7 Z" fill="#ffffff" opacity="0.15" stroke="#5f5d58" stroke-width="1.5"/>
+<path d="M112.6,107.5 L50.9,96.7 L79.5,55.5 Z" fill="#ffffff" opacity="0.02" stroke="#5f5d58" stroke-width="1.5"/>
+<path d="M112.6,107.5 L79.5,55.5 L145.8,41.5 Z" fill="#000000" opacity="0.12" stroke="#5f5d58" stroke-width="1.5"/>
+<path d="M112.6,107.5 L145.8,41.5 L195.3,74.6 Z" fill="#000000" opacity="0.21" stroke="#5f5d58" stroke-width="1.5"/>
+<path d="M112.6,107.5 L195.3,74.6 L214.1,128.0 Z" fill="#000000" opacity="0.20" stroke="#5f5d58" stroke-width="1.5"/>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Map Builder stamp: original art for this project (scripts/make_stamps.py) -->
+<circle cx="64.0" cy="64.0" r="50" fill="#8f8a80" stroke="#2b2015" stroke-width="5"/>
+<path d="M114.0,64.0 L100.0,64.0" stroke="#5f5b54" stroke-width="2.5"/>
+<path d="M107.3,89.0 L95.2,82.0" stroke="#5f5b54" stroke-width="2.5"/>
+<path d="M89.0,107.3 L82.0,95.2" stroke="#5f5b54" stroke-width="2.5"/>
+<path d="M64.0,114.0 L64.0,100.0" stroke="#5f5b54" stroke-width="2.5"/>
+<path d="M39.0,107.3 L46.0,95.2" stroke="#5f5b54" stroke-width="2.5"/>
+<path d="M20.7,89.0 L32.8,82.0" stroke="#5f5b54" stroke-width="2.5"/>
+<path d="M14.0,64.0 L28.0,64.0" stroke="#5f5b54" stroke-width="2.5"/>
+<path d="M20.7,39.0 L32.8,46.0" stroke="#5f5b54" stroke-width="2.5"/>
+<path d="M39.0,20.7 L46.0,32.8" stroke="#5f5b54" stroke-width="2.5"/>
+<path d="M64.0,14.0 L64.0,28.0" stroke="#5f5b54" stroke-width="2.5"/>
+<path d="M89.0,20.7 L82.0,32.8" stroke="#5f5b54" stroke-width="2.5"/>
+<path d="M107.3,39.0 L95.2,46.0" stroke="#5f5b54" stroke-width="2.5"/>
+<circle cx="64.0" cy="64.0" r="34" fill="#23527a" stroke="#5f5b54" stroke-width="3"/>
+<path d="M38.0,60.0 q10,-6 20,0 M66.0,76.0 q10,-6 20,0" stroke="#7fb3d6" stroke-width="2.5" fill="none"/>
+<rect x="8.0" y="57.0" width="112" height="14" rx="4" fill="#7a5532" stroke="#2b2015" stroke-width="4"/>
+<circle cx="64.0" cy="64.0" r="9" fill="#6b4a2a" stroke="#2b2015" stroke-width="3"/>
+</svg>

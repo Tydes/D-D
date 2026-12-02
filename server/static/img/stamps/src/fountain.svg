@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<!-- Map Builder stamp: original art for this project (scripts/make_stamps.py) -->
+<circle cx="128" cy="128" r="110" fill="#9b978e" stroke="#2b2015" stroke-width="5"/>
+<circle cx="128" cy="128" r="94" fill="#3f7fae" stroke="#6f6b63" stroke-width="3"/>
+<path d="M68,98 q12,-8 24,0" stroke="#a6d0ea" stroke-width="3" fill="none"/>
+<path d="M98,128 q12,-8 24,0" stroke="#a6d0ea" stroke-width="3" fill="none"/>
+<path d="M128,98 q12,-8 24,0" stroke="#a6d0ea" stroke-width="3" fill="none"/>
+<path d="M158,128 q12,-8 24,0" stroke="#a6d0ea" stroke-width="3" fill="none"/>
+<path d="M188,98 q12,-8 24,0" stroke="#a6d0ea" stroke-width="3" fill="none"/>
+<circle cx="128" cy="128" r="34" fill="#9b978e" stroke="#2b2015" stroke-width="4"/>
+<circle cx="128" cy="128" r="22" fill="#5d9ac4" stroke="#6f6b63" stroke-width="2"/>
+<circle cx="128" cy="128" r="8" fill="#e8f4fb"/>
+</svg>

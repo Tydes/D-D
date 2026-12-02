@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="128" viewBox="0 0 256 128">
+<!-- Map Builder stamp: original art for this project (scripts/make_stamps.py) -->
+<rect x="24" y="22" width="190" height="84" rx="6" fill="#9a6d3d" stroke="#2b2015" stroke-width="5"/>
+<line x1="28" y1="44" x2="210" y2="44" stroke="#6e4a26" stroke-width="2.5"/>
+<line x1="28" y1="64" x2="210" y2="64" stroke="#6e4a26" stroke-width="2.5"/>
+<line x1="28" y1="84" x2="210" y2="84" stroke="#6e4a26" stroke-width="2.5"/>
+<rect x="52" y="8" width="36" height="14" rx="4" fill="#3f2c1a" stroke="#2b2015" stroke-width="3"/>
+<rect x="52" y="106" width="36" height="14" rx="4" fill="#3f2c1a" stroke="#2b2015" stroke-width="3"/>
+<rect x="150" y="8" width="36" height="14" rx="4" fill="#3f2c1a" stroke="#2b2015" stroke-width="3"/>
+<rect x="150" y="106" width="36" height="14" rx="4" fill="#3f2c1a" stroke="#2b2015" stroke-width="3"/>
+<path d="M214,52 L250,58 M214,76 L250,70" stroke="#6b4a2a" stroke-width="7" stroke-linecap="round"/>
+<ellipse cx="120" cy="64" rx="34" ry="18" fill="#c9b07a" stroke="#8a744a" stroke-width="2.5"/>
+</svg>

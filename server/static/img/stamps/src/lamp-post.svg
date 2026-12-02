@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Map Builder stamp: original art for this project (scripts/make_stamps.py) -->
+<circle cx="64.0" cy="64.0" r="40" fill="#f5d77a" opacity="0.25"/>
+<rect x="50.0" y="50.0" width="28" height="28" rx="4" fill="#3a3a3e" stroke="#2b2015" stroke-width="4"/>
+<rect x="56.0" y="56.0" width="16" height="16" rx="2" fill="#ffe08a"/>
+</svg>
