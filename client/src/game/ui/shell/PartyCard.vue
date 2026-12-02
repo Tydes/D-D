@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The party, bottom left, for everyone: every token a player controls, with HP and AC and a sheet button.
 // Players see their own characters first. Details of a selected token are in the sidebar's Character tab.
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { LocalId } from "../../../core/id";
@@ -88,7 +88,29 @@ function showStats(member: Member): boolean {
     return hasService.value && (isDm.value || member.mine);
 }
 
-const collapsed = ref(false);
+// Folded or open is remembered per browser
+const COLLAPSED_KEY = "pa-party-collapsed";
+function readCollapsed(): boolean {
+    try {
+        return localStorage.getItem(COLLAPSED_KEY) === "1";
+    } catch {
+        return false;
+    }
+}
+const collapsed = ref(readCollapsed());
+watch(collapsed, (value) => {
+    try {
+        localStorage.setItem(COLLAPSED_KEY, value ? "1" : "0");
+    } catch {
+        // not remembered
+    }
+});
+
+function initialsOf(name: string): string {
+    const words = name.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return "?";
+    return words.length === 1 ? words[0]!.slice(0, 2).toUpperCase() : (words[0]![0]! + words.at(-1)![0]!).toUpperCase();
+}
 
 function focusToken(member: Member): void {
     // Players can only jump to their own characters
@@ -113,12 +135,31 @@ function open(id: LocalId): void {
 
 <template>
     <div v-if="party.length > 0" class="party-stack">
-        <section v-if="party.length > 0" class="party-card" :aria-label="t('game.ui.shell.PartyCard.title')">
+        <section
+            v-if="party.length > 0"
+            class="party-card"
+            :class="{ 'pc-folded': collapsed }"
+            :aria-label="t('game.ui.shell.PartyCard.title')"
+        >
             <button class="pc-header pc-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
                 <ShellIcon :name="collapsed ? 'chevronRight' : 'chevronDown'" :size="14" />
                 <span class="pc-title">{{ t("game.ui.shell.PartyCard.title") }}</span>
                 <span class="pc-tag">{{ party.length }}</span>
             </button>
+            <!-- Folded: a row of initials, still clickable -->
+            <div v-if="collapsed" class="pc-chips">
+                <button
+                    v-for="member of party"
+                    :key="member.id"
+                    class="pc-chip"
+                    :class="{ 'pc-mine': member.mine }"
+                    :title="member.name"
+                    :disabled="!isDm && !member.mine"
+                    @click="focusToken(member)"
+                >
+                    {{ initialsOf(member.name) }}
+                </button>
+            </div>
             <ul v-if="!collapsed" class="pc-list">
                 <li v-for="member of party" :key="member.id" class="pc-member" :class="{ 'pc-mine': member.mine }">
                     <button
@@ -178,6 +219,12 @@ function open(id: LocalId): void {
     border-radius: 12px;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
     background-color: var(--pa-panel);
+
+    &.pc-folded {
+        width: auto;
+        min-width: 9rem;
+        max-width: 19rem;
+    }
     color: var(--pa-text);
     color-scheme: var(--pa-color-scheme);
     font-size: 13px;
@@ -233,6 +280,42 @@ button {
     margin: 0;
     padding: 0;
     list-style: none;
+}
+
+.pc-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.pc-chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: solid 1px var(--pa-border);
+    border-radius: 50%;
+    background-color: var(--pa-panel-2);
+    color: var(--pa-text);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &.pc-mine {
+        border-color: var(--pa-primary);
+        color: var(--pa-primary);
+    }
+
+    &:hover:not(:disabled) {
+        border-color: var(--pa-primary);
+    }
+
+    &:disabled {
+        cursor: default;
+    }
 }
 
 .pc-member {
