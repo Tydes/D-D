@@ -17,6 +17,7 @@ from ..models.floor.background import FloorBackgroundSet
 from ..models.floor.type import FloorTypeSet
 from ..models.floor.visible import FloorVisibleSet
 from ..models.helpers import missing_to_none
+from .map_builder import relink_renamed_floor
 
 
 @sio.on("Floor.Create", namespace=GAME_NS)
@@ -93,6 +94,7 @@ async def rename_floor(sid: str, raw_data: Any):
         return
 
     floor: Floor = Floor.get(location=pr.active_location, index=data.index)
+    old_name = floor.name
     floor.name = data.name
     floor.save()
 
@@ -102,6 +104,9 @@ async def rename_floor(sid: str, raw_data: Any):
         room=pr.active_location.get_path(),
         skip_sid=sid,
     )
+
+    # Map Builder stairs that led to this floor follow the new name
+    await relink_renamed_floor(pr, old_name, data.name)
 
 
 @sio.on("Floor.Type.Set", namespace=GAME_NS)

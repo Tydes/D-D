@@ -28,8 +28,7 @@ import {
 import type { Alignment } from "../../mapBuilder/selection";
 import {
     builtInPropSrc,
-    loadCustomStamps,
-    loadTemplates,
+    loadLibrary,
     prefabThumbnail,
     saveCustomStamps,
     saveTemplates,
@@ -84,9 +83,10 @@ const newStampW = ref(1);
 const newStampH = ref(1);
 const newStampBlocks = ref(false);
 
-onMounted(() => {
-    state.customStamps = loadCustomStamps();
-    state.templates = loadTemplates();
+onMounted(async () => {
+    const library = await loadLibrary();
+    state.customStamps = library.stamps;
+    state.templates = library.templates;
 });
 
 function selectStamp(selection: StampSelection): void {

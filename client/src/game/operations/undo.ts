@@ -21,12 +21,46 @@ import { rotateShapes } from "./rotation";
 let undoStack: Operation[] = [];
 let redoStack: Operation[] = [];
 let operationInProgress = false;
+// While a group is open, operations are collected and added as one step when it closes
+let group: Operation[] | undefined;
+let groupDepth = 0;
+
+/** Start collecting operations into one undo step (groups can nest; the outermost one counts). */
+export function startUndoGroup(): void {
+    if (groupDepth === 0) group = [];
+    groupDepth++;
+}
+
+/** Close the group opened with startUndoGroup and add it to the undo stack. */
+export function endUndoGroup(): void {
+    if (groupDepth === 0) return;
+    groupDepth--;
+    if (groupDepth > 0) return;
+    const ops = group ?? [];
+    group = undefined;
+    if (ops.length === 0) return;
+    addOperation(ops.length === 1 ? ops[0]! : { type: "group", operations: ops });
+}
+
+/** Runs `fn` with all its undo operations combined into one step. */
+export async function asOneUndoStep<T>(fn: () => T | Promise<T>): Promise<T> {
+    startUndoGroup();
+    try {
+        return await fn();
+    } finally {
+        endUndoGroup();
+    }
+}
 
 /**
  * Add a new operation to the undo stack.
  */
 export function addOperation(operation: Operation): void {
     if (operationInProgress) return;
+    if (group !== undefined) {
+        group.push(operation);
+        return;
+    }
     undoStack.push(operation);
     redoStack = [];
     if (undoStack.length > 50) undoStack.shift();
@@ -67,26 +101,34 @@ async function handleOperation(direction: "undo" | "redo"): Promise<void> {
     if (op !== undefined) {
         if (direction === "undo") redoStack.push(op);
         else undoStack.push(op);
-
-        if (op.type === "movement") {
-            await handleMovement(op.shapes, direction);
-        } else if (op.type === "rotation") {
-            handleRotation(op.shapes, op.center, direction);
-        } else if (op.type === "resize") {
-            handleResize(op.uuid, op.fromPoint, op.toPoint, op.resizePoint, op.retainAspectRatio, direction);
-        } else if (op.type === "floormovement") {
-            handleFloorMove(op.shapes, op.from, op.to, direction);
-        } else if (op.type === "layermovement") {
-            handleLayerMove(op.shapes, op.from, op.to, direction);
-        } else if (op.type === "shaperemove") {
-            handleShapeRemove(op.shapes, direction);
-        } else if (op.type === "shapeadd") {
-            handleShapeRemove(op.shapes, direction === "redo" ? "undo" : "redo");
-        } else if (op.type === "mapbuilder") {
-            mapBuilderSystem.applyHistory(op, direction);
-        }
+        await applyOperation(op, direction);
     }
     operationInProgress = false;
+}
+
+async function applyOperation(op: Operation, direction: "undo" | "redo"): Promise<void> {
+    if (op.type === "group") {
+        // Undo in reverse order, redo in the original order
+        const ops = direction === "undo" ? op.operations.toReversed() : op.operations;
+        // oxlint-disable-next-line no-await-in-loop
+        for (const inner of ops) await applyOperation(inner, direction);
+    } else if (op.type === "movement") {
+        await handleMovement(op.shapes, direction);
+    } else if (op.type === "rotation") {
+        handleRotation(op.shapes, op.center, direction);
+    } else if (op.type === "resize") {
+        handleResize(op.uuid, op.fromPoint, op.toPoint, op.resizePoint, op.retainAspectRatio, direction);
+    } else if (op.type === "floormovement") {
+        handleFloorMove(op.shapes, op.from, op.to, direction);
+    } else if (op.type === "layermovement") {
+        handleLayerMove(op.shapes, op.from, op.to, direction);
+    } else if (op.type === "shaperemove") {
+        handleShapeRemove(op.shapes, direction);
+    } else if (op.type === "shapeadd") {
+        handleShapeRemove(op.shapes, direction === "redo" ? "undo" : "redo");
+    } else if (op.type === "mapbuilder") {
+        mapBuilderSystem.applyHistory(op, direction);
+    }
 }
 
 async function handleMovement(shapes: ShapeMovementOperation[], direction: "undo" | "redo"): Promise<void> {

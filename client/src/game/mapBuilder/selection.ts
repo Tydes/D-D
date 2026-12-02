@@ -11,6 +11,7 @@ import { SyncMode } from "../../core/models/types";
 import { sendShapePositionUpdate } from "../api/emits/shape/core";
 import type { IAsset } from "../interfaces/shapes/asset";
 import { LayerName } from "../models/floor";
+import { endUndoGroup, startUndoGroup } from "../operations/undo";
 import { deleteShapes } from "../shapes/utils";
 import { floorSystem } from "../systems/floors";
 import { floorState } from "../systems/floors/state";
@@ -195,9 +196,12 @@ export function deleteSelection(): void {
         // Keep walls that still separate an unselected room from something
         if ((inA && inB) || (inA && !draft.cells.has(b)) || (inB && !draft.cells.has(a))) edges.push([key, null]);
     }
+    // Squares and furniture undo together
+    startUndoGroup();
     mapBuilderSystem.applyDraftChanges(floor, cells, edges);
     const props = selectedProps();
     if (props.length > 0) deleteShapes(props, SyncMode.FULL_SYNC);
+    endUndoGroup();
 }
 
 export function cutSelection(): void {
