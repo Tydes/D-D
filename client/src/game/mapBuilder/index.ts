@@ -10,7 +10,16 @@ import { floorSystem } from "../systems/floors";
 import { floorState } from "../systems/floors/state";
 import { gameState } from "../systems/game/state";
 
-import { sendBake, sendCells, sendEdges, sendEditing, sendExplored, sendExploredReset, sendSettings } from "./api";
+import {
+    sendBake,
+    sendCells,
+    sendEdges,
+    sendEditing,
+    sendExplored,
+    sendExploredReset,
+    sendSettings,
+    sendTerrain,
+} from "./api";
 import type { MapBuilderPublishedData, MapBuilderSetData } from "./api";
 import { FloorGridState, GridLayerData, edgeEquals, parseCell, insideMap } from "./grid";
 import type { CellChange, EdgeChange, EdgeValue, FloorSettings } from "./grid";
@@ -81,12 +90,19 @@ class MapBuilderSystem {
         cellChanges: readonly CellChange[],
         edgeChanges: readonly EdgeChange[],
         options: { undo: boolean } = { undo: true },
+        terrainChanges: readonly CellChange[] = [],
     ): void {
         const grid = this.getGrid(floorName);
         const draft = grid.draft;
 
         const realCells: CellChange[] = [];
-        const history: MapBuilderOperation = { type: "mapbuilder", floor: floorName, cells: [], edges: [] };
+        const history: MapBuilderOperation = {
+            type: "mapbuilder",
+            floor: floorName,
+            cells: [],
+            edges: [],
+            terrain: [],
+        };
         const size = grid.settings.size;
         for (const [x, y, style] of cellChanges) {
             // Painting stops at the edge of the chosen map size (erasing works everywhere)
@@ -105,14 +121,26 @@ class MapBuilderSystem {
             history.edges.push([key, before === null ? null : { ...before }, value === null ? null : { ...value }]);
         }
 
-        if (realCells.length === 0 && realEdges.length === 0) return;
+        // Painted ground follows the same map size rule as floors
+        const realTerrain: CellChange[] = [];
+        for (const [x, y, id] of terrainChanges) {
+            if (id !== 0 && !insideMap(size, x, y)) continue;
+            const before = draft.getTerrain(x, y);
+            if (before === id) continue;
+            realTerrain.push([x, y, id]);
+            history.terrain!.push([x, y, before, id]);
+        }
+
+        if (realCells.length === 0 && realEdges.length === 0 && realTerrain.length === 0) return;
 
         draft.applyCells(realCells);
         draft.applyEdges(realEdges);
+        draft.applyTerrain(realTerrain);
         grid.editing = true;
 
         sendCells({ floor: floorName, changes: realCells });
         sendEdges({ floor: floorName, changes: realEdges });
+        sendTerrain({ floor: floorName, changes: realTerrain });
         if (options.undo) addOperation(history);
 
         this.invalidate(floorName);
@@ -130,7 +158,12 @@ class MapBuilderSystem {
             key,
             direction === "undo" ? before : after,
         ]);
-        this.applyDraftChanges(op.floor, cells, edges, { undo: false });
+        const terrain: CellChange[] = (op.terrain ?? []).map(([x, y, before, after]) => [
+            x,
+            y,
+            direction === "undo" ? before : after,
+        ]);
+        this.applyDraftChanges(op.floor, cells, edges, { undo: false }, terrain);
     }
 
     setEditing(floorName: string, editing: boolean): void {
@@ -146,7 +179,7 @@ class MapBuilderSystem {
     discardDraft(floorName: string): void {
         const grid = this.getGrid(floorName);
         const diff = grid.draft.diffTo(grid.published);
-        this.applyDraftChanges(floorName, diff.cells, diff.edges, { undo: true });
+        this.applyDraftChanges(floorName, diff.cells, diff.edges, { undo: true }, diff.terrain);
         this.setEditing(floorName, false);
     }
 
@@ -172,9 +205,11 @@ class MapBuilderSystem {
         const grid = this.getGrid(data.floor);
         grid.published.loadCells(data.publishedCells);
         grid.published.loadEdges(data.publishedEdges);
+        grid.published.loadTerrain(data.publishedTerrain);
         if (data.cells !== undefined) {
             grid.draft.loadCells(data.cells);
             grid.draft.loadEdges(data.edges);
+            grid.draft.loadTerrain(data.terrain);
         } else {
             grid.draft = grid.published.clone();
         }
@@ -246,6 +281,14 @@ class MapBuilderSystem {
         this.refreshUi();
     }
 
+    applyRemoteTerrain(floorName: string, changes: CellChange[]): void {
+        const grid = this.getGrid(floorName);
+        grid.draft.applyTerrain(changes);
+        grid.editing = true;
+        this.invalidate(floorName);
+        this.refreshUi();
+    }
+
     applyRemoteEdges(floorName: string, changes: EdgeChange[]): void {
         const grid = this.getGrid(floorName);
         grid.draft.applyEdges(changes);
@@ -278,6 +321,7 @@ class MapBuilderSystem {
         const grid = this.getGrid(data.floor);
         grid.published.loadCells(data.publishedCells);
         grid.published.loadEdges(data.publishedEdges);
+        grid.published.loadTerrain(data.publishedTerrain);
         // After a bake (possibly from another DM tab) the draft is identical to the published map
         grid.draft = grid.published.clone();
         grid.editing = false;

@@ -94,6 +94,8 @@ class MapBuilderTool extends Tool implements ITool {
     private lastCell: Cell | undefined;
     private strokeCells = new Map<string, CellChange>();
     private strokeEdges = new Map<string, EdgeChange>();
+    /** Terrain strokes are shown live on the draft; these are the squares' values before the stroke */
+    private terrainBefore = new Map<string, CellChange>();
     private wallStrokeErases = false;
     private wallStart: [number, number] | undefined;
     private lastStampCell: Cell | undefined;
@@ -182,6 +184,11 @@ class MapBuilderTool extends Tool implements ITool {
 
     private cancelStroke(): void {
         window.removeEventListener("mouseup", this.windowMouseUp);
+        // An unfinished terrain stroke is put back
+        if (this.terrainBefore.size > 0 && this.floorName !== undefined) {
+            mapBuilderSystem.getGrid(this.floorName).draft.applyTerrain([...this.terrainBefore.values()]);
+            this.terrainBefore.clear();
+        }
         this.strokeStart = undefined;
         this.lastCell = undefined;
         this.strokeCells.clear();
@@ -208,6 +215,8 @@ class MapBuilderTool extends Tool implements ITool {
     onDown(lp: LocalPoint, event: MouseEvent | TouchEvent | undefined): Promise<void> {
         if (!this.canEdit()) return Promise.resolve();
         if (event instanceof MouseEvent && event.button !== 0) return Promise.resolve();
+        // Dragging across the map shouldn't select text in the panels around it
+        if (event instanceof MouseEvent) event.preventDefault();
         this.shiftHeld = event?.shiftKey ?? false;
 
         const floor = this.floorName!;
@@ -308,6 +317,12 @@ class MapBuilderTool extends Tool implements ITool {
         this.active.value = true;
         window.addEventListener("mouseup", this.windowMouseUp, { once: true });
 
+        if (this.state.mode === "terrain") {
+            this.terrainBefore.clear();
+            this.paintTerrain([cell]);
+            return Promise.resolve();
+        }
+
         if (this.state.mode === "wall") {
             const key = edgeAt(lp);
             const existing = mapBuilderSystem.peekGrid(floor)?.draft.edges.get(key);
@@ -368,6 +383,11 @@ class MapBuilderTool extends Tool implements ITool {
         if (this.lastCell !== undefined && cell[0] === this.lastCell[0] && cell[1] === this.lastCell[1]) {
             return Promise.resolve();
         }
+        if (this.state.mode === "terrain") {
+            this.paintTerrain(lineCells(this.lastCell ?? cell, cell));
+            this.lastCell = cell;
+            return Promise.resolve();
+        }
         this.applyMove(cell);
         this.updatePreview();
         return Promise.resolve();
@@ -403,10 +423,56 @@ class MapBuilderTool extends Tool implements ITool {
             this.finishSelection();
             return Promise.resolve();
         }
+        if (this.state.mode === "terrain") {
+            this.finishTerrain();
+            return Promise.resolve();
+        }
         const [cells, edges] = withMirror([...this.strokeCells.values()], [...this.strokeEdges.values()]);
         this.cancelStroke();
         if (floor !== undefined) mapBuilderSystem.applyDraftChanges(floor, cells, edges);
         return Promise.resolve();
+    }
+
+    // ------------------------------------------------------------ terrain mode
+
+    /** Paint (or rub out, with Shift or the "None" swatch) the brush around each square, shown straight away. */
+    private paintTerrain(centres: Cell[]): void {
+        const floor = this.floorName;
+        if (floor === undefined) return;
+        const draft = mapBuilderSystem.getGrid(floor).draft;
+        const id = this.shiftHeld ? 0 : this.state.terrain;
+        const size = this.state.terrainBrush;
+        const lo = -Math.floor((size - 1) / 2);
+        const brush: CellChange[] = [];
+        for (const [cx, cy] of centres) {
+            for (let dy = lo; dy < lo + size; dy++) {
+                for (let dx = lo; dx < lo + size; dx++) brush.push([cx + dx, cy + dy, id]);
+            }
+        }
+        const [mirrored] = withMirror(brush, []);
+        const live: CellChange[] = [];
+        for (const [x, y, value] of mirrored) {
+            const key = `${x},${y}`;
+            if (!this.terrainBefore.has(key)) this.terrainBefore.set(key, [x, y, draft.getTerrain(x, y)]);
+            if (draft.getTerrain(x, y) !== value) live.push([x, y, value]);
+        }
+        if (live.length === 0) return;
+        draft.applyTerrain(live);
+        this.invalidate();
+    }
+
+    /** Put the squares back as they were, then make the stroke one real change (saved, sent and undoable). */
+    private finishTerrain(): void {
+        const floor = this.floorName;
+        const before = [...this.terrainBefore.values()];
+        this.terrainBefore.clear();
+        this.cancelStroke();
+        if (floor === undefined || before.length === 0) return;
+        const draft = mapBuilderSystem.getGrid(floor).draft;
+        const after: CellChange[] = before.map(([x, y]) => [x, y, draft.getTerrain(x, y)]);
+        draft.applyTerrain(before);
+        mapBuilderSystem.applyDraftChanges(floor, [], [], { undo: true }, after);
+        this.invalidate();
     }
 
     // ------------------------------------------------------------ select mode
@@ -485,6 +551,7 @@ class MapBuilderTool extends Tool implements ITool {
                 m: "markers",
                 v: "select",
                 u: "stairs",
+                b: "terrain",
             };
             if (this.state.mode === "stamp" && event.key.toLowerCase() === "r") {
                 event.preventDefault();

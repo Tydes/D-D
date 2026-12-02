@@ -115,3 +115,49 @@ describe("Map Builder grid data", () => {
         expect(parseCell("-3,7")).toEqual([-3, 7]);
     });
 });
+
+describe("Map Builder terrain (painted ground)", () => {
+    it("paints, rubs out and bumps the terrain version", () => {
+        const g = new GridLayerData();
+        const v = g.terrainVersion;
+        g.applyTerrain([
+            [0, 0, 1],
+            [1, 0, 10],
+        ]);
+        expect(g.getTerrain(1, 0)).toBe(10);
+        expect(g.terrainVersion).toBe(v + 1);
+        g.applyTerrain([[1, 0, 0]]);
+        expect(g.terrain.size).toBe(1);
+        // Terrain never touches floors or walls
+        expect(g.cells.size).toBe(0);
+        expect(g.edgeKinds().size).toBe(0);
+    });
+
+    it("counts as an unpublished change and diffs both ways", () => {
+        const published = new GridLayerData();
+        const draft = published.clone();
+        draft.applyTerrain([
+            [2, 2, 6],
+            [3, 2, 6],
+        ]);
+        expect(published.equals(draft)).toBe(false);
+        const { terrain } = published.diffTo(draft);
+        expect(terrain.toSorted()).toEqual([
+            [2, 2, 6],
+            [3, 2, 6],
+        ]);
+        const back = draft.diffTo(published);
+        draft.applyTerrain(back.terrain);
+        expect(draft.equals(published)).toBe(true);
+    });
+
+    it("loads terrain from the server format", () => {
+        const bytes = new Uint8Array(256);
+        bytes[3] = 11;
+        const g = new GridLayerData();
+        g.loadTerrain({ chunkSize: 16, chunks: { "0,0": btoa(String.fromCodePoint(...bytes)) } });
+        expect(g.getTerrain(3, 0)).toBe(11);
+        g.loadTerrain(undefined);
+        expect(g.terrain.size).toBe(0);
+    });
+});

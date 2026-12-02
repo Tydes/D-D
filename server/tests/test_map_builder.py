@@ -113,3 +113,8 @@ def test_settings_are_checked():
     assert _validate_settings({"sun": {"enabled": True, "angle": 400, "length": 99}}) == {
         "sun": {"enabled": True, "angle": 40, "length": 6.0}
     }
+
+
+def test_terrain_ids_have_their_own_limit():
+    assert _validate_cell_changes([[0, 0, 16]], max_value=32) == [[0, 0, 16]]
+    assert _validate_cell_changes([[0, 0, 33]], max_value=32) is None

@@ -38,6 +38,7 @@ import type { CustomStamp } from "../../mapBuilder/stamps";
 import { selection as selectedSquares } from "../../mapBuilder/state";
 import type { LightPreset, MapBuilderMode } from "../../mapBuilder/state";
 import type { StampSelection } from "../../mapBuilder/state";
+import { TERRAIN_TYPES, terrainSwatch } from "../../mapBuilder/terrain";
 import { BACKGROUND_STYLES, FLOOR_STYLES, WALL_STYLES, swatch } from "../../mapBuilder/textures";
 import type { BackgroundStyle, WallWidth } from "../../mapBuilder/textures";
 import { CELL } from "../../mapBuilder/walls";
@@ -63,6 +64,7 @@ const modes: { value: MapBuilderMode; icon: string; key: string }[] = [
     { value: "rect", icon: "border-all", key: "R" },
     { value: "corridor", icon: "route", key: "C" },
     { value: "erase", icon: "eraser", key: "E" },
+    { value: "terrain", icon: "seedling", key: "B" },
     { value: "wall", icon: "grip-lines", key: "W" },
     { value: "door", icon: "door-open", key: "D" },
     { value: "window", icon: "window-maximize", key: "G" },
@@ -507,6 +509,44 @@ function fillTest(): void {
                     <span>{{ t(`game.ui.tools.MapBuilderTool.floor_${style}`) }}</span>
                 </button>
             </div>
+
+            <!-- Terrain: ground painted onto the map, only a look (never blocks anything) -->
+            <template v-if="state.mode === 'terrain'">
+                <div class="mb-row mb-swatches mb-terrain">
+                    <button
+                        v-for="type of TERRAIN_TYPES"
+                        :key="type.id"
+                        class="mb-swatch"
+                        :class="{ 'mb-swatch-active': state.terrain === type.id }"
+                        :title="t(`game.ui.tools.MapBuilderTool.terrain_${type.key}`)"
+                        @click="state.terrain = type.id"
+                    >
+                        <img :src="terrainSwatch(type.id)" alt="" />
+                        <span>{{ t(`game.ui.tools.MapBuilderTool.terrain_${type.key}`) }}</span>
+                    </button>
+                    <button
+                        class="mb-swatch"
+                        :class="{ 'mb-swatch-active': state.terrain === 0 }"
+                        :title="t('game.ui.tools.MapBuilderTool.terrain_none_hint')"
+                        @click="state.terrain = 0"
+                    >
+                        <span class="mb-terrain-none">×</span>
+                        <span>{{ t("game.ui.tools.MapBuilderTool.terrain_none") }}</span>
+                    </button>
+                </div>
+                <div class="mb-row">
+                    <span>{{ t("game.ui.tools.MapBuilderTool.brush") }}</span>
+                    <button
+                        v-for="b of [1, 2, 3, 5] as const"
+                        :key="b"
+                        class="mb-small"
+                        :class="{ 'mb-mode-active': state.terrainBrush === b }"
+                        @click="state.terrainBrush = b"
+                    >
+                        {{ b }}
+                    </button>
+                </div>
+            </template>
 
             <template v-if="state.mode === 'stamp'">
                 <div v-if="state.stamp.kind === 'clipboard'" class="mb-status mb-status-editing">
@@ -1298,5 +1338,21 @@ button {
     &:hover {
         text-decoration: underline;
     }
+}
+
+.mb-terrain .mb-swatch img {
+    border-radius: 6px;
+}
+
+.mb-terrain-none {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border: dashed 1px var(--pa-border);
+    border-radius: 6px;
+    color: var(--pa-muted);
+    font-size: 20px;
 }
 </style>

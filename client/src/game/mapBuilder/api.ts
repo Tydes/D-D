@@ -10,6 +10,7 @@ export interface MapBuilderSetData {
     cellSize: number;
     publishedCells: ServerCells;
     publishedEdges: ServerEdges;
+    publishedTerrain?: ServerCells;
     editing: boolean;
     settings?: FloorSettings;
     /** Only sent to players: the squares this player has explored */
@@ -17,6 +18,7 @@ export interface MapBuilderSetData {
     // only sent to the DM
     cells?: ServerCells;
     edges?: ServerEdges;
+    terrain?: ServerCells;
 }
 
 export interface MapBuilderCellsData {
@@ -38,6 +40,7 @@ export interface MapBuilderPublishedData {
     floor: string;
     publishedCells: ServerCells;
     publishedEdges: ServerEdges;
+    publishedTerrain?: ServerCells;
 }
 
 export interface MapBuilderWallsSyncData {
@@ -52,6 +55,11 @@ export interface MapBuilderWallsSyncData {
 export function sendCells(data: MapBuilderCellsData): void {
     if (data.changes.length === 0) return;
     socket.emit("MapBuilder.Cells.Set", data);
+}
+
+export function sendTerrain(data: MapBuilderCellsData): void {
+    if (data.changes.length === 0) return;
+    socket.emit("MapBuilder.Terrain.Set", data);
 }
 
 export function sendEdges(data: MapBuilderEdgesData): void {

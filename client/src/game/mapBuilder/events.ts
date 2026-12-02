@@ -23,6 +23,10 @@ socket.on("MapBuilder.Cells.Set", (data: MapBuilderCellsData) =>
     mapBuilderSystem.applyRemoteCells(data.floor, data.changes),
 );
 
+socket.on("MapBuilder.Terrain.Set", (data: MapBuilderCellsData) =>
+    mapBuilderSystem.applyRemoteTerrain(data.floor, data.changes),
+);
+
 socket.on("MapBuilder.Edges.Set", (data: MapBuilderEdgesData) =>
     mapBuilderSystem.applyRemoteEdges(data.floor, data.changes),
 );

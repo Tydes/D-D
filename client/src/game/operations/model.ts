@@ -105,4 +105,6 @@ export interface MapBuilderOperation {
         { kind: "wall" | "door" | "window"; locked?: boolean } | null,
         { kind: "wall" | "door" | "window"; locked?: boolean } | null,
     ][];
+    /** Painted ground: [x, y, terrain before, terrain after] (0 = none). Missing in older steps. */
+    terrain?: [number, number, number, number][];
 }

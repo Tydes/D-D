@@ -39,6 +39,7 @@ CHUNK_SIZE = 16
 MAX_COORD = 5000  # cells; far beyond any realistic map
 MAX_CHANGES = 50_000  # per message
 MAX_STYLE = 255
+MAX_TERRAIN = 32  # terrain ids (client: mapBuilder/terrain.ts MAX_TERRAIN)
 EDGE_KEY_RE = re.compile(r"^-?\d{1,5},-?\d{1,5},[hv]$")
 EDGE_KINDS = {"wall", "door", "window"}
 MAX_WALL_SHAPES = 5_000  # per sync message
@@ -106,7 +107,8 @@ def _apply_edge_changes(edges_json: str, changes: list[Any]) -> str:
     return json.dumps(edges, separators=(",", ":"))
 
 
-def _validate_cell_changes(raw: Any) -> list[list[int]] | None:
+def _validate_cell_changes(raw: Any, max_value: int | None = None) -> list[list[int]] | None:
+    limit = MAX_STYLE if max_value is None else max_value
     if not isinstance(raw, list) or len(raw) > MAX_CHANGES:
         return None
     out: list[list[int]] = []
@@ -114,7 +116,7 @@ def _validate_cell_changes(raw: Any) -> list[list[int]] | None:
         if not (isinstance(c, list) and len(c) == 3 and all(isinstance(v, int) and not isinstance(v, bool) for v in c)):
             return None
         x, y, style = c
-        if abs(x) > MAX_COORD or abs(y) > MAX_COORD or not (0 <= style <= MAX_STYLE):
+        if abs(x) > MAX_COORD or abs(y) > MAX_COORD or not (0 <= style <= limit):
             return None
         out.append([x, y, style])
     return out
@@ -228,6 +230,40 @@ async def set_cells(sid: str, raw_data: Any):
     await _send_to_dms(pr, "MapBuilder.Cells.Set", {"floor": floor.name, "changes": changes}, skip_sid=sid)
 
 
+@sio.on("MapBuilder.Terrain.Set", namespace=GAME_NS)
+@auth.login_required(app, sio, "game")
+async def set_terrain(sid: str, raw_data: Any):
+    """Painted ground: same squares format as cells, terrain ids instead of floor styles."""
+    pr: PlayerRoom = game_state.get(sid)
+    if pr.role != Role.DM:
+        logger.warning(f"{pr.player.name} attempted to paint Map Builder terrain")
+        return
+
+    if not isinstance(raw_data, dict):
+        return
+    floor = _get_floor(pr, raw_data.get("floor"))
+    changes = _validate_cell_changes(raw_data.get("changes"), max_value=MAX_TERRAIN)
+    if floor is None or changes is None:
+        logger.warning(f"{pr.player.name} sent invalid Map Builder terrain data")
+        return
+
+    with db.atomic():
+        grid = _get_or_create_grid(floor)
+        size = _map_size(grid)
+        if size is not None:
+            changes = [
+                c
+                for c in changes
+                if c[2] == 0
+                or (size["x"] <= c[0] < size["x"] + size["w"] and size["y"] <= c[1] < size["y"] + size["h"])
+            ]
+        grid.terrain = _apply_cell_changes(grid.terrain, changes)
+        grid.editing = True
+        grid.save()
+
+    await _send_to_dms(pr, "MapBuilder.Terrain.Set", {"floor": floor.name, "changes": changes}, skip_sid=sid)
+
+
 @sio.on("MapBuilder.Edges.Set", namespace=GAME_NS)
 @auth.login_required(app, sio, "game")
 async def set_edges(sid: str, raw_data: Any):
@@ -292,6 +328,7 @@ async def bake(sid: str, raw_data: Any):
     grid = _get_or_create_grid(floor)
     grid.published_cells = grid.cells
     grid.published_edges = grid.edges
+    grid.published_terrain = grid.terrain
     grid.editing = False
     grid.save()
 
@@ -299,6 +336,7 @@ async def bake(sid: str, raw_data: Any):
         "floor": floor.name,
         "publishedCells": json.loads(grid.published_cells),
         "publishedEdges": json.loads(grid.published_edges),
+        "publishedTerrain": json.loads(grid.published_terrain),
     }
     # Players get secret doors as plain walls (see player_edges)
     player_data = {**data, "publishedEdges": player_edges(grid.published_edges)}

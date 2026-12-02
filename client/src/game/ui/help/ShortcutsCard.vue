@@ -48,6 +48,7 @@ const builder = computed<Row[]>(() => [
     { keys: ["R"], label: k("mb_rect") },
     { keys: ["C"], label: k("mb_corridor") },
     { keys: ["E"], label: k("mb_erase") },
+    { keys: ["B"], label: k("mb_terrain") },
     { keys: ["W"], label: k("mb_wall") },
     { keys: ["D"], label: k("mb_door") },
     { keys: ["G"], label: k("mb_window") },
