@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import secrets
 import shutil
@@ -22,6 +23,7 @@ from ..db.db import open_db
 from ..db.models.asset import Asset
 from ..db.models.asset_entry import AssetEntry
 from ..db.models.asset_rect import AssetRect
+from ..db.models.asset_rect_variant import AssetRectVariant
 from ..db.models.aura import Aura
 from ..db.models.character import Character
 from ..db.models.circle import Circle
@@ -51,6 +53,7 @@ from ..db.models.rect import Rect
 from ..db.models.room import Room
 from ..db.models.room_data_block import RoomDataBlock
 from ..db.models.shape import Shape
+from ..db.models.shape_custom_data import ShapeCustomData
 from ..db.models.shape_data_block import ShapeDataBlock
 from ..db.models.shape_owner import ShapeOwner
 from ..db.models.text import Text
@@ -275,6 +278,20 @@ class CampaignExporter:
                 except Exception:  # noqa: S110
                     pass
 
+            # Images that are referenced by file hash only (e.g. uploaded wall images)
+            for file_hash in sorted(self.migrator.extra_file_hashes):
+                try:
+                    if not storage.exists_sync(file_hash):
+                        continue
+                    data = storage.retrieve_sync(file_hash)
+                    info = tarfile.TarInfo(str(Path("assets") / get_asset_hash_subpath(file_hash)))
+                    info.size = len(data)
+                    info.mtime = time()  # type: ignore
+                    info.mode = 0o755
+                    tar.addfile(info, BytesIO(data))
+                except Exception:  # noqa: S110
+                    pass
+
         self.migrator.from_db.close()
         self.copy_name.unlink()
 
@@ -423,9 +440,19 @@ class CampaignImporter:
         # d) Allow defining user mapping up-front
         # ideally this becomes a multi-step UI heavy thing
         # where user options can also be diffed etc (user default_options todo!)
-        with self.db.bind_ctx([Room, User]):
+        with self.db.bind_ctx([Room, User, PlayerRoom]):
             creator = cast(User, room.creator)
             self.migrator.user_mapping[creator.id] = self.root_user.id
+            players = [(pr.player.id, pr.player.name) for pr in room.players if pr.player.id != creator.id]
+
+        # Players who already have an account with the same name on this server keep
+        # their place in the campaign (their tokens, vision and character sheets).
+        # Anyone else can be invited again after the import.
+        with self.target_db.bind_ctx([User]):
+            for old_id, name in players:
+                existing = User.get_or_none(User.name == name)
+                if existing is not None and existing.id != self.root_user.id:
+                    self.migrator.user_mapping[old_id] = existing.id
 
 
 class CampaignMigrator:
@@ -448,13 +475,15 @@ class CampaignMigrator:
         self._asset_mapping: dict[int, int] = {}
         self._asset_entry_mapping: dict[int, int] = {}
         self.aura_mapping: dict[UUID, UUID] = {}
-        self._group_mapping: dict[UUID, UUID] = {}
+        self._group_mapping: dict[str, UUID] = {}
         self.layer_mapping: dict[int, int] = {}
         self.location_mapping: dict[int, int] = {}
         self.room_mapping: dict[int, int] = {}
-        self._shape_mapping: dict[UUID, UUID] = {}
+        self._shape_mapping: dict[str, UUID] = {}
         self.tracker_mapping: dict[UUID, UUID] = {}
         self.user_mapping: dict[int, int] = {}
+        # File hashes of images that are referenced without an Asset row (svgAsset)
+        self.extra_file_hashes: set[str] = set()
 
     @property
     def __rooms(self) -> SelectSequence[Room]:
@@ -538,9 +567,32 @@ class CampaignMigrator:
                 data_block_data = model_to_dict(data_block, recurse=False)
                 del data_block_data["id"]
                 data_block_data["room"] = self.room_mapping[room.id]
+                if data_block_data["source"] == "mapBuilder" and data_block_data["name"] == "library":
+                    data_block_data["data"] = self.remap_map_builder_library(data_block_data["data"])
 
                 with self.to_db.bind_ctx([DataBlock, RoomDataBlock]):
                     RoomDataBlock.create(**data_block_data)
+
+    def remap_map_builder_library(self, raw: str) -> str:
+        """Saved templates and stamps can hold uploaded images: point them at the new asset ids."""
+        try:
+            library = json.loads(raw)
+        except ValueError:
+            return raw
+        if not isinstance(library, dict):
+            return raw
+        for key in ("templates", "stamps"):
+            for prefab in library.get(key) or []:
+                if not isinstance(prefab, dict):
+                    continue
+                for prop in prefab.get("props") or []:
+                    asset = prop.get("asset") if isinstance(prop, dict) else None
+                    if not isinstance(asset, dict) or not isinstance(asset.get("assetId"), int):
+                        continue
+                    new_id = self.migrate_asset(asset["assetId"])
+                    if new_id is not None:
+                        asset["assetId"] = new_id
+        return json.dumps(library)
 
     # This has to run after the locations are migrated,
     # character shapes that are not on a layer are only migrated here
@@ -548,11 +600,13 @@ class CampaignMigrator:
         with self.from_db.bind_ctx([Character]):
             for character in Character.filter(campaign=room):
                 self.migrate_shape(character.shape_id)
-                if character.shape_id not in self._shape_mapping:
+                if str(character.shape_id) not in self._shape_mapping:
                     continue
 
                 with self.to_db.bind_ctx([Character]):
-                    Character.create(shape=self._shape_mapping[character.shape_id], campaign=self.room_mapping[room.id])
+                    Character.create(
+                        shape=self._shape_mapping[str(character.shape_id)], campaign=self.room_mapping[room.id]
+                    )
 
     def migrate_locations(self, room: Room):
         with self.from_db.bind_ctx([Location, LocationOptions]):
@@ -620,9 +674,11 @@ class CampaignMigrator:
                 for shape in layer.shapes:
                     self.migrate_shape(UUID(shape.uuid))
 
-    def migrate_shape(self, shape_id: UUID):
-        if shape_id in self._shape_mapping:
-            return self._shape_mapping[shape_id]
+    def migrate_shape(self, shape_id: UUID | str):
+        # Shape ids are stored as text, so the mapping is keyed by the text form
+        # (looking it up with a UUID object never matched and copied shapes twice)
+        if str(shape_id) in self._shape_mapping:
+            return self._shape_mapping[str(shape_id)]
 
         with self.from_db.bind_ctx([Shape]):
             try:
@@ -632,7 +688,7 @@ class CampaignMigrator:
 
             shape_data = model_to_dict(shape, recurse=False)
             new_uuid = uuid.uuid4()
-            self._shape_mapping[shape_data["uuid"]] = new_uuid
+            self._shape_mapping[str(shape_data["uuid"])] = new_uuid
             shape_data["uuid"] = new_uuid
 
             if shape_data["layer"]:
@@ -642,6 +698,7 @@ class CampaignMigrator:
                     shape_data["layer"] = None
             if shape_data["group"]:
                 shape_data["group"] = self.migrate_group(shape_data["group"])
+            self.collect_option_hashes(shape_data["options"])
             with self.to_db.bind_ctx([Shape]):
                 Shape.create(**shape_data)
 
@@ -657,16 +714,58 @@ class CampaignMigrator:
             self.migrate_rect(shape.rect_set)
             self.migrate_text(shape.text_set)
             self.migrate_shape_datablocks(new_uuid, shape.data_blocks)
+            self.migrate_custom_data(new_uuid, shape.custom_data)
+            self.migrate_asset_rect_variants(new_uuid, shape.uuid)
+
+        return new_uuid
+
+    def collect_option_hashes(self, options: str | None):
+        if not options:
+            return
+        try:
+            parsed = json.loads(options)
+        except ValueError:
+            return
+        if not isinstance(parsed, list):
+            return
+        for option in parsed:
+            if isinstance(option, list) and len(option) == 2 and option[0] == "svgAsset" and isinstance(option[1], str):
+                self.extra_file_hashes.add(option[1])
+
+    def migrate_custom_data(self, new_uuid: UUID, custom_data: SelectSequence[ShapeCustomData]):
+        """Character sheet values (the 5e sheet keeps its numbers here)."""
+        with self.from_db.bind_ctx([ShapeCustomData]):
+            rows = [model_to_dict(row, recurse=False) for row in custom_data]
+        for row in rows:
+            del row["id"]
+            row["shape"] = new_uuid
+            with self.to_db.bind_ctx([ShapeCustomData]):
+                ShapeCustomData.create(**row)
+
+    def migrate_asset_rect_variants(self, new_uuid: UUID, old_uuid: str):
+        with self.from_db.bind_ctx([AssetRectVariant]):
+            rows = [
+                model_to_dict(row, recurse=False)
+                for row in AssetRectVariant.select().where(AssetRectVariant.shape == old_uuid)
+            ]
+        for row in rows:
+            del row["id"]
+            row["shape"] = new_uuid
+            row["asset"] = self.migrate_asset(row["asset"])
+            if row["asset"] is None:
+                continue
+            with self.to_db.bind_ctx([AssetRectVariant]):
+                AssetRectVariant.create(**row)
 
     def migrate_group(self, group_id: UUID):
-        if group_id in self._group_mapping:
-            return self._group_mapping[group_id]
+        if str(group_id) in self._group_mapping:
+            return self._group_mapping[str(group_id)]
 
         with self.from_db.bind_ctx([Group]):
             group = Group.get_by_id(group_id)
             group_data = model_to_dict(group, recurse=False)
             new_uuid = uuid.uuid4()
-            self._group_mapping[group_data["uuid"]] = new_uuid
+            self._group_mapping[str(group_data["uuid"])] = new_uuid
             group_data["uuid"] = new_uuid
 
         with self.to_db.bind_ctx([Group]):
@@ -799,9 +898,33 @@ class CampaignMigrator:
             initiative_data = model_to_dict(initiative, recurse=False)
             del initiative_data["id"]
             initiative_data["location"] = location_id
+            initiative_data["data"] = self.remap_initiative(initiative_data["data"])
 
             with self.to_db.bind_ctx([Initiative]):
                 Initiative.create(**initiative_data)
+
+    def remap_initiative(self, raw: str) -> str:
+        """The turn order points at shapes by id; shapes get new ids when copied."""
+        try:
+            entries = json.loads(raw)
+        except ValueError:
+            return raw
+        if not isinstance(entries, list):
+            return raw
+        out = []
+        for entry in entries:
+            if not isinstance(entry, dict) or "shape" not in entry:
+                continue
+            if not _is_uuid(entry["shape"]):
+                continue
+            if entry.get("isGroup"):
+                new_id = self._group_mapping.get(str(entry["shape"]))
+            else:
+                new_id = self._shape_mapping.get(str(entry["shape"]))
+            if new_id is None:
+                continue
+            out.append({**entry, "shape": str(new_id)})
+        return json.dumps(out)
 
     def migrate_location_user_options(self, new_location_id: int, user_options: list[LocationUserOption]):
         with self.from_db.bind_ctx([LocationUserOption]):
@@ -911,7 +1034,7 @@ class CampaignMigrator:
                         NoteAccess.create(**access_data)
 
                 for shape in note.shapes:
-                    if shape.shape.uuid not in self._shape_mapping:
+                    if str(shape.shape.uuid) not in self._shape_mapping:
                         continue
 
                     shape_data = model_to_dict(shape, recurse=False)
@@ -951,3 +1074,13 @@ class CampaignMigrator:
 
                     with self.to_db.bind_ctx([NoteTag]):
                         NoteTag.create(**tag_data)
+
+
+def _is_uuid(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        UUID(value)
+    except ValueError:
+        return False
+    return True
